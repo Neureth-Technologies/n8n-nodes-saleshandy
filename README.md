@@ -3,7 +3,7 @@
 </p>
 <p align="center"><b>Built and maintained by <a href="https://www.neureth.com/?from=n8n-node">Neureth Technologies</a></b></p>
 
-# <img src="https://raw.githubusercontent.com/Neureth-Technologies/n8n-nodes-saleshandy/main/nodes/Saleshandy/saleshandy.svg" width="40" height="40" alt="Saleshandy logo" align="absmiddle"> Saleshandy for n8n
+# <img src="https://raw.githubusercontent.com/Neureth-Technologies/n8n-nodes-saleshandy/main/assets/saleshandy-tile.svg" width="44" height="44" alt="Saleshandy logo" align="absmiddle"> Saleshandy for n8n
 
 Run [Saleshandy](https://www.saleshandy.com/) from your n8n workflows: sequences, steps, prospects, the unified inbox, tasks, analytics and more. A trigger starts a workflow the moment a prospect replies, opens, clicks, bounces or unsubscribes. Every operation was tested against Saleshandy's live API.
 
