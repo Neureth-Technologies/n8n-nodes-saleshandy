@@ -24,7 +24,7 @@ const contentCollection = (when: ReturnType<typeof show>): INodeProperties => ({
 	placeholder: 'Add Content',
 	default: {},
 	description:
-		'Email: Subject, Body, Preview Text. LinkedIn: Connection Note or Message (InMail also Subject). WhatsApp message: Message. Custom task: Task Title. Every task-based step can also have a Task Note.',
+		'Email: Subject, Body, Preview Text. LinkedIn: Connection Note or Message (InMail also Subject). WhatsApp (message, voice message, voice call): Message. Custom task: Task Title. Every task-based step can also have a Task Note.',
 	displayOptions: { show: when },
 	options: [
 		{ displayName: 'Body (HTML)', name: 'content', type: 'string', typeOptions: { rows: 5 }, default: '' },
@@ -288,10 +288,11 @@ export const subsequenceFields: INodeProperties[] = [
 				name: 'progress',
 				type: 'multiOptions',
 				default: [],
+				// Saleshandy's live API takes numeric codes here, not the names in its spec.
 				options: [
-					{ name: 'Active', value: 'Active' },
-					{ name: 'Finished', value: 'Finished' },
-					{ name: 'Paused', value: 'Paused' },
+					{ name: 'Active', value: 1 },
+					{ name: 'Not Started', value: 3 },
+					{ name: 'Paused', value: 2 },
 				],
 			},
 			{ displayName: 'Title Contains', name: 'search', type: 'string', default: '' },
@@ -389,6 +390,8 @@ function variantPayload(
 				taskNote: (content.taskNote as string) || undefined,
 			};
 		case 'WhatsappMessage':
+		case 'WhatsappVoiceMessage':
+		case 'WhatsappVoiceCall':
 			return {
 				payload: compact({ message: need('message', 'Message') }),
 				taskNote: (content.taskNote as string) || undefined,
@@ -399,7 +402,7 @@ function variantPayload(
 				taskNote: (content.taskNote as string) || undefined,
 			};
 		default:
-			// Calls, LinkedIn view/post and WhatsApp voice steps take an empty payload (confirmed live).
+			// Calls and LinkedIn view/post steps take an empty payload (confirmed live).
 			return { payload: {}, taskNote: (content.taskNote as string) || undefined };
 	}
 }

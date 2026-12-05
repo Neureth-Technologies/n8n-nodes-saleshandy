@@ -1,6 +1,6 @@
 # Saleshandy for n8n
 
-Run [Saleshandy](https://www.saleshandy.com/) from your n8n workflows: sequences, steps, prospects, the unified inbox, tasks, analytics and more. A trigger starts a workflow the moment a prospect replies, opens, clicks, bounces or unsubscribes.
+Run [Saleshandy](https://www.saleshandy.com/) from your n8n workflows: sequences, steps, prospects, the unified inbox, tasks, analytics and more. A trigger starts a workflow the moment a prospect replies, opens, clicks, bounces or unsubscribes. Every operation was tested against Saleshandy's live API.
 
 [Installation](#installation) · [Credentials](#credentials) · [Operations](#operations) · [Trigger](#trigger) · [Usage notes](#usage-notes) · [Compatibility](#compatibility) · [Version history](#version-history)
 
@@ -55,7 +55,11 @@ Every operation works as a tool for n8n's AI Agent. Dropdowns load your real seq
 - **Inbox test completed**
 - **Tasks:** created, updated, updated in bulk, plus call, LinkedIn, custom and WhatsApp task updates
 
-When you switch the workflow on, the trigger registers its own webhook in Saleshandy, named `n8n · <workflow name>`. It adds a check header with a random value and rejects any call that doesn't carry it. It also drops repeated deliveries (Saleshandy retries failed ones) and, by default, returns one flat row per event.
+When you switch the workflow on, the trigger registers its own webhook in Saleshandy, named `n8n · <workflow name>`. It adds a check header with a random value and rejects any call that doesn't carry it. It also drops repeated deliveries (Saleshandy retries failed ones) and, by default, returns one flat row per event, with `receivedAt` always set.
+
+- **Task Updated** also covers the channel-specific events Saleshandy actually sends: call, custom, LinkedIn and WhatsApp task updates.
+- **Saleshandy's sample event:** when a webhook is created or switched back on, Saleshandy sends one sample (a prospect named "Piyush"). The trigger skips it on live workflows and shows it while you test in n8n, so you can see the data shape.
+- **What we saw on 5 Dec 2026:** Saleshandy did not send *Task Created* for a task made through its API, or *Prospect Unsubscribed* for an unsubscribe made through its API. Real *Prospect Outcome Changed* events carry no timestamp, so use `receivedAt`.
 
 > **Switching off:** Saleshandy's API has no way to delete or pause a webhook. When you turn the workflow off for good, delete its webhook in **Saleshandy → Settings → Webhook**. Otherwise Saleshandy keeps sending, and emails you about failed deliveries. Switching the same workflow on again reuses the webhook instead of creating a second one.
 
@@ -63,21 +67,22 @@ If Saleshandy's test delivery to your n8n address fails, it keeps the new webhoo
 
 ## Usage notes
 
+- **New sequences start active in Saleshandy, with your default mailbox attached.** *Sequence → Create* has **Start Paused** (on by default), so prospects added later don't start receiving emails by surprise. To start one, it needs at least one email step; then use *Resume*.
 - **Imports go out as one request.** *Import* and *Import to Sequence* turn each input item into one prospect and send them all in one import, in chunks of 10,000. Saleshandy allows up to 100,000 prospects or 90 MB per import. With **Wait Until Finished** on, the node waits for Saleshandy to finish and returns any report of failed rows.
 - **Return All** follows each list's own paging. Saleshandy uses several layouts: pages of 10/20/50/100 for prospects, up to 1,000 for sequences, skip/take for notes, and page/limit for the inbox.
 - **Searching prospects** matches a whole first or last name, or the full email address. Part of a word does not match.
-- **Rate limits:** Saleshandy reports its rate limit as HTTP 400 "Rate Limit exceeded". The node waits and retries up to three times, then stops with a clear message.
+- **Rate limits and busy jobs:** Saleshandy reports its rate limit as HTTP 400 "Rate Limit exceeded", and runs one bulk task action (*Skip Many*, *Snooze Many*) at a time. In both cases the node waits and retries up to three times, then stops with a clear message.
 - **Step channels:** the node finds a step's channel itself when you add or edit a variant, and builds the content Saleshandy expects for that channel:
   - Email: subject and body
   - LinkedIn: connection note or message
-  - WhatsApp message: message
+  - WhatsApp message, voice message and voice call: message
   - Custom task: title
-  - Calls and other tasks: a task note
+  - Calls and LinkedIn view/post: a task note only
 - **What Saleshandy's API cannot do (yet):** delete sequences, steps, prospects, fields, notes, webhooks or email accounts; remove a prospect from a sequence (set its status to Finished or Paused instead); create do-not-contact lists or remove items from them; manage email templates.
 - **Behaviour we saw on 5 Dec 2026:**
-  - Creating WhatsApp voice-call steps returns a server error from Saleshandy.
   - A snoozed task can't be completed until it is due again.
-  - *Get Team Stats* needs a plan or role that includes team reports.
+  - *Get Team Stats* and *Client → Assign* need a plan or role that includes them.
+  - A bulk task action can stay "in progress" for a long time on Saleshandy's side.
   - Updating a task's note fails on Saleshandy's side, so that operation is left out for now.
 - **Left out on purpose:** buying domains and mailboxes (an automation should never spend money by accident). Lead finder and enrichment (they spend credits) and AI columns come in a later version.
 

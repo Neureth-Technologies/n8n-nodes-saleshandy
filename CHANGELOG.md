@@ -7,4 +7,7 @@ First version.
 - Saleshandy node with 15 resources: sequences, steps, subsequences, prospects, inbox, tasks, analytics, custom fields, email accounts, schedules, do-not-contact lists, clients, notes, attachments and team members.
 - Saleshandy Trigger for 19 events. It registers its own webhook, checks a per-webhook header and drops repeated deliveries.
 - "Return All" for every list, "Wait Until Finished" for imports and reconnects, and retries on Saleshandy's rate limit.
-- Tested against Saleshandy's live API on 5 Dec 2026.
+- Tested operation by operation against Saleshandy's live API on 5 Dec 2026, and inside n8n 2.44.6.
+- "Start Paused" on Sequence → Create, because Saleshandy creates sequences active.
+- Fixes from testing: numeric channel and priority codes, WhatsApp voice steps take a message, do-not-contact items field, subsequence progress codes, Task → Get list shape, unread count as a number, bulk-action busy retry.
+- Trigger: "Task Updated" covers channel task events, Saleshandy's sample event is skipped on live workflows, task events are simplified, and `receivedAt` is always set.

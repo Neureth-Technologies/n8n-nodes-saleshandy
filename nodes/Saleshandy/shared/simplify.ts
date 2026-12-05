@@ -70,12 +70,15 @@ const EVENT_TIME_KEYS = [
 	'unsubscribedAt',
 	'prospectFinishedAt',
 	'outcomeChangedAt',
+	'actionAt',
 ];
 
 /** One flat row per webhook event: who, which sequence, what happened, when. */
 export function simplifyEvent(e: IDataObject): IDataObject {
-	const prospect = (e.prospect ?? {}) as IDataObject;
-	const sequence = (e.sequence ?? {}) as IDataObject;
+	// Task events nest the prospect and sequence inside "task".
+	const task = (e.task ?? {}) as IDataObject;
+	const prospect = (e.prospect ?? task.prospect ?? {}) as IDataObject;
+	const sequence = (e.sequence ?? task.sequence ?? {}) as IDataObject;
 	let occurredAt: IDataObject[string];
 	for (const key of EVENT_TIME_KEYS) {
 		if (e[key] !== undefined) {
@@ -90,12 +93,13 @@ export function simplifyEvent(e: IDataObject): IDataObject {
 	const out: IDataObject = {
 		event: e.event,
 		occurredAt,
+		receivedAt: new Date().toISOString(),
 		prospectEmail: prospect.email,
 		prospectFirstName: prospect.firstName,
 		prospectLastName: prospect.lastName,
 		company: prospect.company,
 		sequenceId: sequence.id,
-		sequenceName: sequence.sequenceName,
+		sequenceName: sequence.sequenceName ?? sequence.name,
 		stepNumber: sequence.stepNumber,
 		variant: sequence.variant,
 		emailSubject: sequence.emailSubject,
@@ -113,5 +117,15 @@ export function simplifyEvent(e: IDataObject): IDataObject {
 		'newOutcome',
 	];
 	for (const key of extras) if (e[key] !== undefined) out[key] = e[key];
+	if (e.task) {
+		Object.assign(out, {
+			action: e.action,
+			taskId: task.taskId,
+			taskType: task.type,
+			taskTitle: task.title,
+			taskStatus: task.status,
+			channel: task.channel,
+		});
+	}
 	return out;
 }

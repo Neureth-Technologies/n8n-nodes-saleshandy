@@ -72,6 +72,10 @@ function toNodeError(
 			"The key's user may not have permission for this. Ask a Saleshandy admin, or use a key from an admin account.";
 	} else if (statusCode === 404) {
 		description = 'Check the ID. It may belong to another account, or the record may no longer exist.';
+	} else if (/another action is currently in progress/i.test(text)) {
+		message = 'Saleshandy is still running an earlier bulk task action';
+		description =
+			'Saleshandy runs one bulk task action at a time. Check the earlier one with Task → Get Bulk Status and try again when it has finished.';
 	} else if (statusCode === 429 || /rate limit/i.test(text)) {
 		message = 'Saleshandy is limiting how fast requests can be sent';
 		description =
@@ -148,12 +152,14 @@ export async function apiRequest(ctx: SaleshandyContext, args: RequestArgs): Pro
 
 		// Saleshandy reports its rate limit as HTTP 400 "Rate Limit exceeded", not 429.
 		const rateLimited = status === 429 || /rate limit/i.test(messageFrom(body));
-		if ((RETRY_STATUSES.includes(status) || rateLimited) && attempt < MAX_RETRIES) {
+		// Saleshandy runs one bulk task action at a time and refuses others meanwhile.
+		const busy = /another action is currently in progress/i.test(messageFrom(body));
+		if ((RETRY_STATUSES.includes(status) || rateLimited || busy) && attempt < MAX_RETRIES) {
 			const retryAfter = Number((response.headers ?? {})['retry-after']);
 			const waitMs =
 				Number.isFinite(retryAfter) && retryAfter > 0 && retryAfter <= 60
 					? retryAfter * 1000
-					: (rateLimited ? 10000 : 1000) * 2 ** attempt;
+					: (rateLimited || busy ? 10000 : 1000) * 2 ** attempt;
 			await sleep(waitMs);
 			continue;
 		}

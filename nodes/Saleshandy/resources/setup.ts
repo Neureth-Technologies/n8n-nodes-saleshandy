@@ -634,7 +634,8 @@ export async function executeSetup(
 					pageKey: 'page',
 					sizeKey: 'pageSize',
 					pageSize: 100,
-					itemsPath: 'payload.dncDetails',
+					// The live API returns dncListDetails (its spec says dncDetails).
+					itemsPath: 'payload.dncListDetails',
 					itemIndex: i,
 				},
 				limitOf(),

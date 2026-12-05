@@ -39,7 +39,7 @@ export class Saleshandy implements INodeType {
 		group: ['output'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Run Saleshandy sequences, prospects, inbox replies, tasks and analytics',
+		description: 'Automate Saleshandy sequences, prospects, replies, tasks and analytics, and start workflows on replies, opens, clicks and more',
 		defaults: { name: 'Saleshandy' },
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],
