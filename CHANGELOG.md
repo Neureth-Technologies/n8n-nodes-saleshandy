@@ -2,7 +2,7 @@
 
 ## 0.1.0 (2026-12-05)
 
-First version.
+First version, published as `n8n-nodes-saleshandy` by Neureth Technologies.
 
 - Saleshandy node with 15 resources: sequences, steps, subsequences, prospects, inbox, tasks, analytics, custom fields, email accounts, schedules, do-not-contact lists, clients, notes, attachments and team members.
 - Saleshandy Trigger for 19 events. It registers its own webhook, checks a per-webhook header and drops repeated deliveries.
