@@ -1,0 +1,116 @@
+# Saleshandy for n8n
+
+Run [Saleshandy](https://www.saleshandy.com/) from your n8n workflows: sequences, steps, prospects, the unified inbox, tasks, analytics and more. A trigger starts a workflow the moment a prospect replies, opens, clicks, bounces or unsubscribes.
+
+[Installation](#installation) · [Credentials](#credentials) · [Operations](#operations) · [Trigger](#trigger) · [Usage notes](#usage-notes) · [Compatibility](#compatibility) · [Version history](#version-history)
+
+## Installation
+
+In n8n, open **Settings → Community Nodes → Install** and enter:
+
+```
+@neureth/n8n-nodes-saleshandy
+```
+
+See n8n's [community node installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) for details.
+
+## Credentials
+
+1. In Saleshandy, open **Settings → API Key → Create API Key**. Saleshandy shows the key only once, so copy it straight away.
+2. In n8n, create a **Saleshandy API** credential and paste the key.
+
+n8n checks the key by reading your team list. The API is available on all Saleshandy plans. Saleshandy's help centre lists webhooks (used by the trigger) for the Pro plan and above.
+
+## Operations
+
+| Resource | Operations |
+|---|---|
+| **Sequence** | Create · Get Many · Pause · Resume · Get Settings · Update Settings · Change Schedule · Set Sending Priority · Get / Add / Remove Sending Accounts · Send Test Email · Verify Prospect Emails |
+| **Step** | Create (email, LinkedIn, call, WhatsApp or custom task) · Get Many · Get Variants · Add Variant · Update Variant |
+| **Subsequence** | Create · Get Many · Get Settings · Update |
+| **Prospect** | Import · Import to Sequence · Add to Sequence · Get Many · Update Fields · Add Tags · Remove Tags · Get Tags · Set Outcome · Change Status in Sequence · Unsubscribe · Get Notes · Get Sequence History · Check Email Verification · Get Import Status |
+| **Inbox** | Get Many · Get Thread · Get Email · Reply · Get Unread Count · Get Reply Categories · Get Outcomes |
+| **Task** | Create · Get · Get Many · Complete · Skip · Snooze · Skip Many · Snooze Many · Get Bulk Status · Get Counts · Get Assignees |
+| **Analytic** | Get Sequence Stats · Get Engagement Report · Get Email Account Stats · Get Team Stats · Export Sent Emails |
+| **Custom Field** | Create · Get Many · Update |
+| **Email Account** | Get Many · Reconnect · Get Connection Status · Update Many |
+| **Schedule** | Create · Get Many |
+| **Do-Not-Contact List** | Get Many · Get Items · Add Items · Search Items |
+| **Client** (agency) | Create · Get Many · Assign Sequences or Accounts |
+| **Note** | Create · Update · Upload Attachment |
+| **Attachment** | Upload |
+| **Team Member** | Get Many |
+
+Every operation works as a tool for n8n's AI Agent. Dropdowns load your real sequences, steps, variants, sending accounts, schedules, fields, tags, outcomes, lists, clients and team members.
+
+## Trigger
+
+**Saleshandy Trigger** starts a workflow on any of these events:
+
+- **Email:** sent, opened, link clicked, bounced
+- **Reply received** (sequence replies; not replies sent from the unified inbox)
+- **Prospect:** unsubscribed, finished, outcome changed
+- **Sequence paused**
+- **Email account:** disconnected, paused
+- **Inbox test completed**
+- **Tasks:** created, updated, updated in bulk, plus call, LinkedIn, custom and WhatsApp task updates
+
+When you switch the workflow on, the trigger registers its own webhook in Saleshandy, named `n8n · <workflow name>`. It adds a check header with a random value and rejects any call that doesn't carry it. It also drops repeated deliveries (Saleshandy retries failed ones) and, by default, returns one flat row per event.
+
+> **Switching off:** Saleshandy's API has no way to delete or pause a webhook. When you turn the workflow off for good, delete its webhook in **Saleshandy → Settings → Webhook**. Otherwise Saleshandy keeps sending, and emails you about failed deliveries. Switching the same workflow on again reuses the webhook instead of creating a second one.
+
+If Saleshandy's test delivery to your n8n address fails, it keeps the new webhook paused, and the node tells you so. Make sure your n8n webhook address is reachable from the internet, delete the paused webhook in Saleshandy, and switch the workflow on again.
+
+## Usage notes
+
+- **Imports go out as one request.** *Import* and *Import to Sequence* turn each input item into one prospect and send them all in one import, in chunks of 10,000. Saleshandy allows up to 100,000 prospects or 90 MB per import. With **Wait Until Finished** on, the node waits for Saleshandy to finish and returns any report of failed rows.
+- **Return All** follows each list's own paging. Saleshandy uses several layouts: pages of 10/20/50/100 for prospects, up to 1,000 for sequences, skip/take for notes, and page/limit for the inbox.
+- **Searching prospects** matches a whole first or last name, or the full email address. Part of a word does not match.
+- **Rate limits:** Saleshandy reports its rate limit as HTTP 400 "Rate Limit exceeded". The node waits and retries up to three times, then stops with a clear message.
+- **Step channels:** the node finds a step's channel itself when you add or edit a variant, and builds the content Saleshandy expects for that channel:
+  - Email: subject and body
+  - LinkedIn: connection note or message
+  - WhatsApp message: message
+  - Custom task: title
+  - Calls and other tasks: a task note
+- **What Saleshandy's API cannot do (yet):** delete sequences, steps, prospects, fields, notes, webhooks or email accounts; remove a prospect from a sequence (set its status to Finished or Paused instead); create do-not-contact lists or remove items from them; manage email templates.
+- **Behaviour we saw on 5 Dec 2026:**
+  - Creating WhatsApp voice-call steps returns a server error from Saleshandy.
+  - A snoozed task can't be completed until it is due again.
+  - *Get Team Stats* needs a plan or role that includes team reports.
+  - Updating a task's note fails on Saleshandy's side, so that operation is left out for now.
+- **Left out on purpose:** buying domains and mailboxes (an automation should never spend money by accident). Lead finder and enrichment (they spend credits) and AI columns come in a later version.
+
+## Compatibility
+
+Built with n8n's node CLI 1.4 and tested against n8n 2.x and Saleshandy's public API v1 (December 2026). The node has no runtime dependencies.
+
+## Resources
+
+- [Saleshandy API reference](https://developer.saleshandy.com/api-reference/introduction)
+- [Saleshandy webhooks](https://docs.saleshandy.com/en/articles/9202403-webhook)
+- [n8n community nodes](https://docs.n8n.io/integrations/#community-nodes)
+
+## Development
+
+```bash
+npm install
+npm run build   # compile
+npm run lint    # n8n's linter
+npm test        # offline unit tests
+npm run dev     # n8n with this node, at http://localhost:5678 (needs Docker)
+```
+
+## Version history
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## About
+
+Built and maintained by **Neureth Consultancy Services**, part of Neureth Technologies Private Limited. We build automations end to end inside the tools a business already runs, starting with a free automation audit: [book one here](https://portal.neureth.com/book/free-audit?from=npm).
+
+Saleshandy is a trademark of its owner. This is an independent community node; Saleshandy did not make or endorse it.
+
+## License
+
+[MIT](LICENSE) © 2026 Neureth Technologies Private Limited
