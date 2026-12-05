@@ -38,6 +38,9 @@
     "!dist/tsconfig.tsbuildinfo",
     "!dist/assets"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "n8n": {
     "n8nNodesApiVersion": 1,
     "strict": true,
