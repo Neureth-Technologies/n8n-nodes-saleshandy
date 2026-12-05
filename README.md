@@ -3,7 +3,7 @@
 </p>
 <p align="center"><b>Built and maintained by <a href="https://www.neureth.com/?from=n8n-node">Neureth Technologies</a></b></p>
 
-# Saleshandy for n8n
+# <img src="https://raw.githubusercontent.com/Neureth-Technologies/n8n-nodes-saleshandy/main/nodes/Saleshandy/saleshandy.svg" width="40" height="40" alt="Saleshandy logo" align="absmiddle"> Saleshandy for n8n
 
 Run [Saleshandy](https://www.saleshandy.com/) from your n8n workflows: sequences, steps, prospects, the unified inbox, tasks, analytics and more. A trigger starts a workflow the moment a prospect replies, opens, clicks, bounces or unsubscribes. Every operation was tested against Saleshandy's live API.
 
@@ -120,7 +120,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 Built and maintained by **Neureth Consultancy Services**, part of Neureth Technologies Private Limited. We build automations end to end inside the tools a business already runs, starting with a free automation audit: [book one here](https://portal.neureth.com/book/free-audit?from=npm).
 
-Saleshandy is a trademark of its owner. This is an independent community node; Saleshandy did not make or endorse it.
+Saleshandy and the Saleshandy logo are trademarks of their owner, used here only to show which service this node connects to. This is an independent community node; Saleshandy did not make or endorse it.
 
 ## License
 
