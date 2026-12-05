@@ -77,6 +77,7 @@ If Saleshandy's test delivery to your n8n address fails, it keeps the new webhoo
 - **Return All** follows each list's own paging. Saleshandy uses several layouts: pages of 10/20/50/100 for prospects, up to 1,000 for sequences, skip/take for notes, and page/limit for the inbox.
 - **Searching prospects** matches a whole first or last name, or the full email address. Part of a word does not match.
 - **Rate limits and busy jobs:** Saleshandy reports its rate limit as HTTP 400 "Rate Limit exceeded", and runs one bulk task action (*Skip Many*, *Snooze Many*) at a time. In both cases the node waits and retries up to three times, then stops with a clear message.
+- **Email accounts:** *Update Many* asks for both the sender's first and last name, because Saleshandy clears the last name when it is left out. The names and every other value you set apply to all the accounts you choose. *Reconnect* works only for mailboxes connected by SMTP/IMAP; Saleshandy's API can't reconnect Google or Microsoft mailboxes, so reconnect those in Saleshandy → Email Accounts.
 - **Step channels:** the node finds a step's channel itself when you add or edit a variant, and builds the content Saleshandy expects for that channel:
   - Email: subject and body
   - LinkedIn: connection note or message

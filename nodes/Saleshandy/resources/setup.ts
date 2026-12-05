@@ -1,6 +1,7 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import {
+	asNodeError,
 	compact,
 	notice,
 	parseJson,
@@ -40,7 +41,7 @@ export const setupOperations: INodeProperties[] = [
 	op(A, [
 		{ name: 'Get Connection Status', value: 'getConnectStatus', description: 'Check a reconnect started earlier', action: 'Get connection status' },
 		{ name: 'Get Many', value: 'getAll', description: 'Retrieve a list of sending email accounts', action: 'Get many email accounts' },
-		{ name: 'Reconnect', value: 'reconnect', description: 'Reconnect disconnected email accounts', action: 'Reconnect email accounts' },
+		{ name: 'Reconnect', value: 'reconnect', description: 'Reconnect disconnected SMTP/IMAP email accounts', action: 'Reconnect email accounts' },
 		{ name: 'Update Many', value: 'updateMany', description: 'Change sender name, daily limit, signature or ramp-up of accounts', action: 'Update many email accounts' },
 	], 'getAll'),
 	op(SC, [
@@ -240,6 +241,17 @@ export const setupFields: INodeProperties[] = [
 		displayOptions: { show: show(A, 'updateMany') },
 	},
 	{
+		displayName: 'Sender Last Name',
+		name: 'senderLastName',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. Smith',
+		description:
+			'Required because Saleshandy clears the last name when it is left out. Both names apply to every chosen account.',
+		displayOptions: { show: show(A, 'updateMany') },
+	},
+	{
 		displayName: 'Additional Fields',
 		name: 'accountFields',
 		type: 'collection',
@@ -253,7 +265,6 @@ export const setupFields: INodeProperties[] = [
 			{ displayName: 'Min Gap Between Emails (Seconds)', name: 'sendingIntervalMin', type: 'number', default: 120 },
 			{ displayName: 'Ramp-Up Daily Increase (%)', name: 'rampUpPercent', type: 'number', default: 10 },
 			{ displayName: 'Ramp-Up Starting Limit', name: 'rampUpInitialSendingLimit', type: 'number', default: 10 },
-			{ displayName: 'Sender Last Name', name: 'senderLastName', type: 'string', default: '' },
 			{ displayName: 'Signature (HTML)', name: 'signatureHtml', type: 'string', typeOptions: { rows: 4 }, default: '' },
 		],
 	},
@@ -523,12 +534,25 @@ export async function executeSetup(
 		}
 		case 'emailAccount:reconnect': {
 			const emailAccountIds = toList(this.getNodeParameter('emailAccountIds', i));
-			const response = await apiRequest(this, {
-				method: 'POST',
-				path: '/email-accounts/reconnect',
-				body: { emailAccountIds },
-				itemIndex: i,
-			});
+			let response: IDataObject;
+			try {
+				response = await apiRequest(this, {
+					method: 'POST',
+					path: '/email-accounts/reconnect',
+					body: { emailAccountIds },
+					itemIndex: i,
+				});
+			} catch (error) {
+				if (/not found/i.test((error as Error).message)) {
+					// Live API: Google and Microsoft (OAuth) mailboxes answer "Email Account not found".
+					throw new NodeOperationError(this.getNode(), 'Saleshandy could not reconnect this mailbox', {
+						itemIndex: i,
+						description:
+							"Saleshandy's API reconnects only mailboxes connected by SMTP/IMAP. Reconnect Google and Microsoft mailboxes in Saleshandy → Email Accounts.",
+					});
+				}
+				throw asNodeError(this, error, i);
+			}
 			const requestId = String((payloadOf(response) as IDataObject).requestId ?? '');
 			const result: IDataObject = { requestId, accounts: emailAccountIds.length };
 			if (this.getNodeParameter('waitForCompletion', i, true) && requestId) {
@@ -556,6 +580,7 @@ export async function executeSetup(
 				body: compact({
 					emailAccountIds: toList(this.getNodeParameter('emailAccountIds', i)),
 					senderFirstName: this.getNodeParameter('senderFirstName', i) as string,
+					senderLastName: this.getNodeParameter('senderLastName', i) as string,
 					...extra,
 				}),
 				itemIndex: i,

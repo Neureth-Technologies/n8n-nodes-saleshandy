@@ -10,4 +10,5 @@ First version, published as `n8n-nodes-saleshandy` by Neureth Technologies.
 - Tested operation by operation against Saleshandy's live API on 5 Dec 2026, and inside n8n 2.44.6.
 - "Start Paused" on Sequence → Create, because Saleshandy creates sequences active.
 - Fixes from testing: numeric channel and priority codes, WhatsApp voice steps take a message, do-not-contact items field, subsequence progress codes, Task → Get list shape, unread count as a number, bulk-action busy retry.
+- Email accounts: *Update Many* requires the sender's last name, so Saleshandy no longer clears it; *Reconnect* explains that only SMTP/IMAP mailboxes can be reconnected through the API.
 - Trigger: "Task Updated" covers channel task events, Saleshandy's sample event is skipped on live workflows, task events are simplified, and `receivedAt` is always set.
