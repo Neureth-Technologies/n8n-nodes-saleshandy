@@ -81,6 +81,15 @@ export const sequenceFields: INodeProperties[] = [
 		displayOptions: { show: show(R, 'create') },
 	},
 	{
+		displayName: 'Start Paused',
+		name: 'startPaused',
+		type: 'boolean',
+		default: true,
+		description:
+			'Whether to pause the new sequence straight away. Saleshandy creates sequences active, so prospects added later would start receiving emails.',
+		displayOptions: { show: show(R, 'create') },
+	},
+	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
 		type: 'collection',
@@ -349,7 +358,17 @@ export async function executeSequence(
 			}),
 			itemIndex: i,
 		});
-		return payloadOf(response);
+		const created = payloadOf(response) as IDataObject;
+		const startPaused = this.getNodeParameter('startPaused', i, true) as boolean;
+		if (startPaused && created.sequenceId) {
+			await apiRequest(this, {
+				method: 'POST',
+				path: '/sequences/status',
+				body: { sequenceIds: [String(created.sequenceId)], status: 'pause' },
+				itemIndex: i,
+			});
+		}
+		return { ...created, status: startPaused ? 'paused' : 'active' };
 	}
 
 	const sequenceId = getId(this, 'sequenceId', i);

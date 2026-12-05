@@ -15,25 +15,25 @@ const CHECK_HEADER = 'X-N8n-Saleshandy-Check';
 const MAX_REMEMBERED = 500;
 
 const EVENTS = [
-	{ name: 'Call Task Updated', value: 'call-task-updated' },
-	{ name: 'Custom Task Updated', value: 'custom-task-updated' },
-	{ name: 'Email Account Disconnected', value: 'email-account-disconnected' },
-	{ name: 'Email Account Paused', value: 'email-account-paused' },
-	{ name: 'Email Bounced', value: 'email-bounced' },
-	{ name: 'Email Link Clicked', value: 'email-link-clicked' },
-	{ name: 'Email Opened', value: 'email-opened' },
-	{ name: 'Email Sent', value: 'email-sent' },
-	{ name: 'Inbox Test Completed', value: 'inbox-analyser-test-completed' },
-	{ name: 'LinkedIn Task Updated', value: 'linkedin-task-updated' },
-	{ name: 'Prospect Finished', value: 'prospect-finished' },
-	{ name: 'Prospect Outcome Changed', value: 'prospect-outcome-updated' },
-	{ name: 'Prospect Unsubscribed', value: 'prospect-unsubscribed' },
-	{ name: 'Reply Received', value: 'reply-received', description: 'Sequence replies only, not replies sent from the unified inbox' },
-	{ name: 'Sequence Paused', value: 'sequence-paused' },
-	{ name: 'Task Created', value: 'task-created' },
-	{ name: 'Task Updated', value: 'task-updated' },
-	{ name: 'Tasks Updated in Bulk', value: 'bulk-task-updated' },
-	{ name: 'WhatsApp Task Updated', value: 'whatsapp-task-updated' },
+	{ name: 'Call Task Updated', value: 'call-task-updated', action: 'On call task updated' },
+	{ name: 'Custom Task Updated', value: 'custom-task-updated', action: 'On custom task updated' },
+	{ name: 'Email Account Disconnected', value: 'email-account-disconnected', action: 'On email account disconnected' },
+	{ name: 'Email Account Paused', value: 'email-account-paused', action: 'On email account paused' },
+	{ name: 'Email Bounced', value: 'email-bounced', action: 'On email bounced' },
+	{ name: 'Email Link Clicked', value: 'email-link-clicked', action: 'On email link clicked' },
+	{ name: 'Email Opened', value: 'email-opened', action: 'On email opened' },
+	{ name: 'Email Sent', value: 'email-sent', action: 'On email sent' },
+	{ name: 'Inbox Test Completed', value: 'inbox-analyser-test-completed', action: 'On inbox test completed' },
+	{ name: 'LinkedIn Task Updated', value: 'linkedin-task-updated', action: 'On LinkedIn task updated' },
+	{ name: 'Prospect Finished', value: 'prospect-finished', action: 'On prospect finished' },
+	{ name: 'Prospect Outcome Changed', value: 'prospect-outcome-updated', action: 'On prospect outcome changed' },
+	{ name: 'Prospect Unsubscribed', value: 'prospect-unsubscribed', action: 'On prospect unsubscribed' },
+	{ name: 'Reply Received', value: 'reply-received', action: 'On reply received', description: 'Sequence replies only, not replies sent from the unified inbox' },
+	{ name: 'Sequence Paused', value: 'sequence-paused', action: 'On sequence paused' },
+	{ name: 'Task Created', value: 'task-created', action: 'On task created' },
+	{ name: 'Task Updated', value: 'task-updated', action: 'On task updated' },
+	{ name: 'Tasks Updated in Bulk', value: 'bulk-task-updated', action: 'On tasks updated in bulk' },
+	{ name: 'WhatsApp Task Updated', value: 'whatsapp-task-updated', action: 'On WhatsApp task updated' },
 ];
 
 const sameSet = (a: unknown, b: string[]) => {
@@ -83,15 +83,31 @@ async function findWebhook(ctx: IHookFunctions, url: string, events: string[]): 
 	return undefined;
 }
 
+/**
+ * Saleshandy sends one sample event (prospect "Piyush", user john.doe@example.com, account 12345678)
+ * when a webhook is created or re-enabled. Recognised here so live workflows don't act on it.
+ */
+export function isSampleEvent(event: IDataObject): boolean {
+	const user = (event.user ?? {}) as IDataObject;
+	return String(user.shAccountId) === '12345678' && String(user.email) === 'john.doe@example.com';
+}
+
+/** "Task Updated" also covers the channel-specific task events Saleshandy actually sends. */
+export function eventSelected(selected: string[], event: string): boolean {
+	if (selected.includes(event)) return true;
+	return selected.includes('task-updated') && /-task-updated$/.test(event) && event !== 'bulk-task-updated';
+}
+
 /** A stable fingerprint of one event, so retried deliveries can be dropped. */
 function fingerprint(event: IDataObject): string {
-	const prospect = (event.prospect ?? {}) as IDataObject;
-	const sequence = (event.sequence ?? {}) as IDataObject;
+	const task = (event.task ?? {}) as IDataObject;
+	const prospect = (event.prospect ?? task.prospect ?? {}) as IDataObject;
+	const sequence = (event.sequence ?? task.sequence ?? {}) as IDataObject;
 	const at = Object.keys(event)
 		.filter((k) => /At$/.test(k))
 		.map((k) => String(event[k]))
 		.join('|');
-	return [event.event, prospect.email, sequence.id, sequence.stepID, at, event.openCount, event.clickCount, event.newOutcome]
+	return [event.event, prospect.email, sequence.id, sequence.stepID, at, event.openCount, event.clickCount, event.newOutcome, task.taskId, event.action]
 		.map((v) => String(v ?? ''))
 		.join('#');
 }
@@ -103,8 +119,8 @@ export class SaleshandyTrigger implements INodeType {
 		icon: { light: 'file:saleshandy.svg', dark: 'file:saleshandy.dark.svg' },
 		group: ['trigger'],
 		version: 1,
-		subtitle: '={{$parameter["events"].join(", ")}}',
-		description: 'Starts the workflow when a prospect replies, opens, clicks, bounces or unsubscribes, and on other Saleshandy events',
+		subtitle: '={{$parameter["events"].map((e) => e.replace(/-/g, " ")).join(", ")}}',
+		description: 'Automate Saleshandy sequences, prospects, replies, tasks and analytics, and start workflows on replies, opens, clicks and more',
 		defaults: { name: 'Saleshandy Trigger' },
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],
@@ -120,7 +136,7 @@ export class SaleshandyTrigger implements INodeType {
 		properties: [
 			{
 				displayName:
-					"Saleshandy's API can't delete webhooks. When you switch this workflow off for good, delete the webhook named \"n8n · <workflow name>\" in Saleshandy → Settings → Webhook. Otherwise Saleshandy keeps sending to it and emails you about failed deliveries.",
+					"Saleshandy's API can't delete webhooks. When you switch this workflow off for good, delete its webhook in Saleshandy → Settings → Webhook. It is named \"n8n · \" followed by this workflow's name. Otherwise Saleshandy keeps sending to it and emails you about failed deliveries.",
 				name: 'deleteNotice',
 				type: 'notice',
 				default: '',
@@ -141,6 +157,14 @@ export class SaleshandyTrigger implements INodeType {
 				placeholder: 'Add Option',
 				default: {},
 				options: [
+					{
+						displayName: 'Ignore Saleshandy Sample Event',
+						name: 'ignoreSample',
+						type: 'boolean',
+						default: true,
+						description:
+							'Whether to skip the sample event (prospect "Piyush") Saleshandy sends when a webhook is created or switched back on. It is always shown while you test in n8n.',
+					},
 					{
 						displayName: 'Ignore Repeats',
 						name: 'ignoreRepeats',
@@ -226,12 +250,14 @@ export class SaleshandyTrigger implements INodeType {
 		const events = this.getNodeParameter('events') as string[];
 		const options = this.getNodeParameter('options', {}) as IDataObject;
 		const ignoreRepeats = options.ignoreRepeats !== false;
+		const ignoreSample = options.ignoreSample !== false && this.getMode() !== 'manual';
 		const simplify = options.simplify !== false;
 
 		const seen = (Array.isArray(data.seen) ? data.seen : []) as string[];
 		const out: IDataObject[] = [];
 		for (const event of list) {
-			if (!events.includes(String(event.event ?? ''))) continue;
+			if (!eventSelected(events, String(event.event ?? ''))) continue;
+			if (ignoreSample && isSampleEvent(event)) continue;
 			if (ignoreRepeats) {
 				const key = fingerprint(event);
 				if (seen.includes(key)) continue;

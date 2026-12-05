@@ -562,8 +562,17 @@ export async function executeWork(
 			);
 		}
 		case 'task:get': {
-			const payload = payloadOf(await apiRequest(this, { method: 'GET', path: taskPath(), itemIndex: i })) as IDataObject;
-			return (payload.task ?? payload) as IDataObject;
+			const response = await apiRequest(this, { method: 'GET', path: taskPath(), itemIndex: i });
+			// Live API: a known ID returns payload as a one-item list; an unknown ID returns no payload at all.
+			const payload = response.payload as IDataObject | IDataObject[] | undefined;
+			const task = Array.isArray(payload) ? payload[0] : (payload?.task as IDataObject | undefined) ?? payload;
+			if (!task || !task.taskId) {
+				throw new NodeOperationError(this.getNode(), 'No task found with this ID', {
+					itemIndex: i,
+					description: "Check the 'Task ID'. It may belong to another account or have been removed.",
+				});
+			}
+			return task;
 		}
 		case 'task:create': {
 			const extra = this.getNodeParameter('taskFields', i, {}) as IDataObject;
@@ -703,8 +712,12 @@ export async function executeWork(
 			});
 			return { sent: true, to, message: response.message };
 		}
-		case 'inbox:getUnreadCount':
-			return payloadOf(await apiRequest(this, { method: 'GET', path: '/unified-inbox/unread-email-threads-count', itemIndex: i }));
+		case 'inbox:getUnreadCount': {
+			const payload = payloadOf(
+				await apiRequest(this, { method: 'GET', path: '/unified-inbox/unread-email-threads-count', itemIndex: i }),
+			) as IDataObject;
+			return { count: Number(payload.count ?? 0) };
+		}
 		case 'inbox:getCategories': {
 			const response = await apiRequest(this, { method: 'GET', path: '/unibox/categories', itemIndex: i });
 			return (Array.isArray(response.payload) ? response.payload : []) as IDataObject[];

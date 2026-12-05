@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { simplifyProspect, simplifyEvent, simplifyThread } = require('../dist/nodes/Saleshandy/shared/simplify.js');
 const { toList, compact } = require('../dist/nodes/Saleshandy/shared/common.js');
 const { paginate, apiRequest } = require('../dist/nodes/Saleshandy/shared/transport.js');
-const { SaleshandyTrigger } = require('../dist/nodes/Saleshandy/SaleshandyTrigger.node.js');
+const { SaleshandyTrigger, isSampleEvent, eventSelected } = require('../dist/nodes/Saleshandy/SaleshandyTrigger.node.js');
 
 /** A fake context whose HTTP helper answers from a queue of { statusCode, body }. */
 function fakeContext(responses) {
@@ -115,6 +115,7 @@ test('trigger rejects, filters and de-duplicates deliveries', async () => {
 	const replies = [];
 	const deliver = (headers, body) =>
 		trigger.webhook.call({
+			getMode: () => 'webhook',
 			getWorkflowStaticData: () => store,
 			getHeaderData: () => headers,
 			getRequestObject: () => ({ body }),
@@ -130,4 +131,49 @@ test('trigger rejects, filters and de-duplicates deliveries', async () => {
 	assert.equal((await deliver(ok, event)).workflowData[0].length, 1);
 	assert.equal((await deliver(ok, event)).workflowData, undefined);
 	assert.equal((await deliver(ok, { ...event, event: 'email-opened' })).workflowData, undefined);
+});
+
+// Shapes below mirror real deliveries captured from Saleshandy on 5 Dec 2026 (values replaced with examples).
+const sample = { event: 'prospect-outcome-updated', newOutcome: 'Interested', prospect: { email: 'piyush@example.com' }, sequence: { id: '139223' }, user: { email: 'john.doe@example.com', shAccountId: 12345678 } };
+const taskEvent = {
+	event: 'custom-task-updated', action: 'completed', actionAt: '2026-12-05T15:13:15.000Z',
+	user: { email: 'owner@example.com', shAccountId: 1 },
+	task: { taskId: 't1', type: 'custom', title: 'Manual', status: 'completed', channel: 'custom', sequence: { id: 's1', name: 'Outreach' }, prospect: { email: 'jane@example.com', firstName: 'Jane' } },
+};
+
+test('Saleshandy sample event is recognised', () => {
+	assert.equal(isSampleEvent(sample), true);
+	assert.equal(isSampleEvent(taskEvent), false);
+});
+
+test('"Task Updated" also matches channel-specific task events', () => {
+	assert.equal(eventSelected(['task-updated'], 'custom-task-updated'), true);
+	assert.equal(eventSelected(['task-updated'], 'call-task-updated'), true);
+	assert.equal(eventSelected(['task-updated'], 'bulk-task-updated'), false);
+	assert.equal(eventSelected(['reply-received'], 'custom-task-updated'), false);
+});
+
+test('task events are simplified from the nested task object', () => {
+	const out = simplifyEvent(taskEvent);
+	assert.equal(out.prospectEmail, 'jane@example.com');
+	assert.equal(out.sequenceName, 'Outreach');
+	assert.equal(out.taskStatus, 'completed');
+	assert.equal(out.occurredAt, '2026-12-05T15:13:15.000Z');
+	assert.ok(out.receivedAt);
+});
+
+test('sample is skipped on live workflows but shown while testing', async () => {
+	const trigger = new SaleshandyTrigger();
+	const deliver = (mode) =>
+		trigger.webhook.call({
+			getMode: () => mode,
+			getWorkflowStaticData: () => ({}),
+			getHeaderData: () => ({}),
+			getRequestObject: () => ({ body: sample }),
+			getResponseObject: () => ({ status: () => ({ json: () => {} }) }),
+			getNodeParameter: (name, fallback) => ({ events: ['prospect-outcome-updated'], options: {} })[name] ?? fallback,
+			helpers: { returnJsonArray: (d) => (Array.isArray(d) ? d : [d]).map((json) => ({ json })) },
+		});
+	assert.equal((await deliver('webhook')).workflowData, undefined);
+	assert.equal((await deliver('manual')).workflowData[0].length, 1);
 });
