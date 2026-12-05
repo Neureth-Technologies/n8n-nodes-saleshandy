@@ -1,0 +1,60 @@
+{
+  "name": "@neureth/n8n-nodes-saleshandy",
+  "version": "0.1.0",
+  "description": "Saleshandy for n8n: sequences, prospects, unified inbox, tasks and analytics, plus an instant trigger for replies, opens, clicks, bounces and more.",
+  "license": "MIT",
+  "homepage": "https://github.com/Neureth-Technologies/n8n-nodes-saleshandy#readme",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "saleshandy",
+    "cold email",
+    "sales engagement"
+  ],
+  "author": {
+    "name": "Neureth Technologies",
+    "email": "partners@neureth.com",
+    "url": "https://www.neureth.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Neureth-Technologies/n8n-nodes-saleshandy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Neureth-Technologies/n8n-nodes-saleshandy/issues"
+  },
+  "scripts": {
+    "build": "n8n-node build",
+    "build:watch": "tsc --watch",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "test": "node --test test/node.test.cjs",
+    "release": "n8n-node release",
+    "prepublishOnly": "n8n-node prerelease"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/SaleshandyApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Saleshandy/Saleshandy.node.js",
+      "dist/nodes/Saleshandy/SaleshandyTrigger.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "1.4.3",
+    "eslint": "9.32.0",
+    "prettier": "3.6.2",
+    "release-it": "^21.1.0",
+    "typescript": "5.9.2"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

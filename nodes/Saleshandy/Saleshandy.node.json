@@ -1,0 +1,18 @@
+{
+	"node": "@neureth/n8n-nodes-saleshandy.saleshandy",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Sales", "Marketing & Content"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/Neureth-Technologies/n8n-nodes-saleshandy#credentials"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://github.com/Neureth-Technologies/n8n-nodes-saleshandy#readme"
+			}
+		]
+	}
+}
