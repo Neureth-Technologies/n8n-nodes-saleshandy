@@ -1,5 +1,5 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 type Show = { resource: string[]; operation: string[] };
 
@@ -221,3 +221,13 @@ export const CALL_OUTCOMES = [
 	'Not Interested',
 	'Wrong Number',
 ].map((o) => ({ name: o === 'Followup' ? 'Follow-Up' : o, value: o }));
+
+/** Keeps n8n's own errors as they are (they carry the HTTP details) and wraps anything else. */
+export function asNodeError(
+	ctx: IExecuteFunctions,
+	error: unknown,
+	itemIndex?: number,
+): NodeApiError | NodeOperationError {
+	if (error instanceof NodeApiError || error instanceof NodeOperationError) return error;
+	return new NodeOperationError(ctx.getNode(), error as Error, { itemIndex });
+}
