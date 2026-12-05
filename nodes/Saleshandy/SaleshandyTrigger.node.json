@@ -1,5 +1,5 @@
 {
-	"node": "@neureth/n8n-nodes-saleshandy.saleshandyTrigger",
+	"node": "n8n-nodes-saleshandy.saleshandyTrigger",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
 	"categories": ["Sales", "Marketing & Content"],

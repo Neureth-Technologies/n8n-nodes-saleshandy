@@ -1,3 +1,8 @@
+<p align="center">
+  <a href="https://www.neureth.com/?from=n8n-node"><img src="https://raw.githubusercontent.com/Neureth-Technologies/n8n-nodes-saleshandy/main/assets/neureth-badge.png" width="72" height="72" alt="Neureth"></a>
+</p>
+<p align="center"><b>Built and maintained by <a href="https://www.neureth.com/?from=n8n-node">Neureth Technologies</a></b></p>
+
 # Saleshandy for n8n
 
 Run [Saleshandy](https://www.saleshandy.com/) from your n8n workflows: sequences, steps, prospects, the unified inbox, tasks, analytics and more. A trigger starts a workflow the moment a prospect replies, opens, clicks, bounces or unsubscribes. Every operation was tested against Saleshandy's live API.
@@ -9,7 +14,7 @@ Run [Saleshandy](https://www.saleshandy.com/) from your n8n workflows: sequences
 In n8n, open **Settings → Community Nodes → Install** and enter:
 
 ```
-@neureth/n8n-nodes-saleshandy
+n8n-nodes-saleshandy
 ```
 
 See n8n's [community node installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) for details.
