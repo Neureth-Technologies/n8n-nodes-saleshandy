@@ -13,7 +13,7 @@ Run [Saleshandy](https://www.saleshandy.com/) from your n8n workflows: sequences
 
 <a href="https://youtu.be/AqUpmLpU9U8"><img src="https://raw.githubusercontent.com/Neureth-Technologies/n8n-nodes-saleshandy/main/assets/demo-thumbnail.png" width="640" alt="Watch the 3-minute demo of Saleshandy for n8n"></a>
 
-A 3-minute demo on a fresh n8n: install the node from npm, connect Saleshandy and pass the credential test, create a sequence that starts paused, add an email step, and give an AI Agent the Saleshandy tool. [Watch it on YouTube](https://youtu.be/AqUpmLpU9U8) or [download the MP4](https://github.com/Neureth-Technologies/n8n-nodes-saleshandy/raw/main/assets/demo.mp4).
+A 3-minute demo on a fresh n8n: install the node from npm, connect Saleshandy and pass the credential test, create a sequence that starts paused, add an email step, and give an AI Agent the Saleshandy tool. [Watch it on YouTube](https://youtu.be/AqUpmLpU9U8).
 
 ## Installation
 
