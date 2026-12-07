@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-07)
+
+Documentation only. The node, credential and trigger are unchanged.
+
+- README: a 3-minute demo video near the top. It shows installing from npm, passing the credential test, creating a paused sequence with an email step, and the AI Agent tool. Watch it on YouTube or download the MP4. This release puts it on the npm page too.
+
 ## 0.1.0 (2026-12-05)
 
 First version, published as `n8n-nodes-saleshandy` by Neureth Technologies.
