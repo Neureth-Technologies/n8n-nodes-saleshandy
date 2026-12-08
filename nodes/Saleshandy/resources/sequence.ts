@@ -1,5 +1,7 @@
 import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
+import { NodeApiError } from 'n8n-workflow';
 import {
+	asNodeError,
 	compact,
 	getId,
 	payloadOf,
@@ -228,12 +230,21 @@ export const sequenceFields: INodeProperties[] = [
 		displayOptions: { show: show(R, 'sendTestEmail') },
 	},
 	{
-		displayName: 'Preview Text',
-		name: 'preheader',
-		type: 'string',
-		default: '',
-		description: 'The short text shown after the subject in the inbox',
+		displayName: 'Additional Fields',
+		name: 'testEmailFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
 		displayOptions: { show: show(R, 'sendTestEmail') },
+		options: [
+			{
+				displayName: 'Preview Text',
+				name: 'preheader',
+				type: 'string',
+				default: '',
+				description: 'The short text shown after the subject in the inbox',
+			},
+		],
 	},
 
 	// Priority
@@ -298,6 +309,12 @@ export const sequenceFields: INodeProperties[] = [
 		],
 	},
 ];
+
+/** The message Saleshandy put in an error response, or the error's own message. */
+function apiMessage(error: NodeApiError): string {
+	const body = error.errorResponse as IDataObject | undefined;
+	return String(body?.message ?? error.message ?? '');
+}
 
 export async function executeSequence(
 	this: IExecuteFunctions,
@@ -409,10 +426,16 @@ export async function executeSequence(
 			return { sequenceId: decodeURIComponent(sequenceId), priorityDistributionId, ...(payloadOf(response) as IDataObject) };
 		}
 		case 'getEmailAccounts': {
-			const payload = payloadOf(
-				await apiRequest(this, { method: 'GET', path: `${base}/email-accounts`, itemIndex: i }),
-			) as IDataObject;
-			return (payload.emailAccount ?? []) as IDataObject[];
+			let response: IDataObject;
+			try {
+				response = await apiRequest(this, { method: 'GET', path: `${base}/email-accounts`, itemIndex: i });
+			} catch (error) {
+				// Saleshandy answers 400 "Failed to fetch sequence email accounts" when a sequence has no
+				// sending accounts (an unknown sequence gets "Sequence not found" instead): return none.
+				if (error instanceof NodeApiError && /failed to fetch sequence email accounts/i.test(apiMessage(error))) return [];
+				throw asNodeError(this, error, i);
+			}
+			return ((payloadOf(response) as IDataObject).emailAccount ?? []) as IDataObject[];
 		}
 		case 'addEmailAccounts':
 		case 'removeEmailAccounts': {
@@ -434,7 +457,7 @@ export async function executeSequence(
 					fromEmailAccountId: this.getNodeParameter('fromEmailAccountId', i) as string,
 					subject: this.getNodeParameter('subject', i) as string,
 					content: this.getNodeParameter('content', i) as string,
-					preheader: this.getNodeParameter('preheader', i, '') as string,
+					preheader: (this.getNodeParameter('testEmailFields', i, {}) as IDataObject).preheader,
 				}),
 				itemIndex: i,
 			});

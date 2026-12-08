@@ -8,11 +8,24 @@ Changes from n8n's manual review for verification.
   - *Prospect → Get Tags*: **Search** is under **Filters**.
   - *Sequence → Create*: **Start Paused** is under **Additional Fields**. New sequences are still paused when it is left out.
   - *Analytic → Export Sent Emails*: **Sequence IDs** is under **Filters** and stays optional.
-- *Analytic → Get Engagement Report*: **Sequence IDs** is now a required field.
+  - The same rule applied to the rest of the node: *Sequence → Send Test Email* (**Preview Text**), *Prospect → Change Status in Sequence* (**Resume After**), *Custom Field → Get Many* (**Include System Fields**), *Do-Not-Contact List → Get Many / Get Items / Search Items* (**Search**, **Item Type**), *Client → Get Many* (**Search**) and *Inbox → Get Outcomes* (**Category**).
+  - *Subsequence → Update*: the **Replace Conditions** switch is gone. Add **Replace Conditions With** under **Update Fields** to replace the conditions.
+- Inputs that are needed in some cases are now required where they apply:
+  - *Analytic → Get Engagement Report*: **Sequence IDs**.
+  - *Task → Complete*: a new **Task Type** choice. For a call task, **Call Outcome** is required; other tasks no longer send one.
+  - *Do-Not-Contact List → Search Items*: **Email or Domain**.
+  - *Client → Assign*: **Client**.
+  - *Custom Field → Create*: **Currency** for currency fields. *Schedule → Create*: sending days, start and end time.
 - The warning notices on the node forms are gone. Each one-line warning is now part of its operation's description. The trigger's steps for removing a webhook in Saleshandy are in the README.
 - Saleshandy Trigger: switching a workflow off now clears the webhook ID, check value and remembered events stored in n8n. Switching it on again still reuses the same Saleshandy webhook.
+- Fix: *Sequence → Get Sending Accounts* returns an empty list for a sequence with no sending accounts. Saleshandy answers that case with an error ("Failed to fetch sequence email accounts"), which the node used to pass on. Found by the live retest of 0.2.0 inside n8n.
 
-Workflows built on 0.1.x need one change: a *Sequence → Create* node that had **Start Paused** switched off must add it again under **Additional Fields** and switch it off, or the new sequence will be paused.
+Workflows built on 0.1.x keep working, except where a moved input was set to something other than its default. Open these nodes and set the value again in its new place:
+
+- *Sequence → Create* with **Start Paused** off (otherwise the new sequence is paused)
+- *Task → Complete* on call tasks (choose **Task Type: Call** and the outcome)
+- *Subsequence → Update* that replaced conditions
+- any of the searches, filters, **Preview Text** or **Resume After** listed above
 
 ## 0.1.1 (2026-12-07)
 

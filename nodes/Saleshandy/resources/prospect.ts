@@ -185,13 +185,22 @@ export const prospectFields: INodeProperties[] = [
 		displayOptions: { show: show(R, 'updateStatus') },
 	},
 	{
-		displayName: 'Resume After (Days)',
-		name: 'pauseDelayInDays',
-		type: 'number',
-		typeOptions: { minValue: 0 },
-		default: 0,
-		description: 'Paused prospects only. 0 keeps them paused until resumed by hand.',
+		displayName: 'Options',
+		name: 'statusOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
 		displayOptions: { show: { ...show(R, 'updateStatus'), status: ['paused'] } },
+		options: [
+			{
+				displayName: 'Resume After (Days)',
+				name: 'pauseDelayInDays',
+				type: 'number',
+				typeOptions: { minValue: 0 },
+				default: 0,
+				description: 'Resume the prospects automatically after this many days. 0 (or left out) keeps them paused until resumed by hand.',
+			},
+		],
 	},
 
 	// Outcome
@@ -567,7 +576,9 @@ export async function executeProspect(
 					prospectAndSequenceIds: prospectIds.map((prospectId) => ({ prospectId, sequenceId })),
 					status,
 					pauseDelayInDays:
-						status === 'paused' ? (this.getNodeParameter('pauseDelayInDays', i, 0) as number) || undefined : undefined,
+						status === 'paused'
+							? Number((this.getNodeParameter('statusOptions', i, {}) as IDataObject).pauseDelayInDays ?? 0) || undefined
+							: undefined,
 				}),
 				itemIndex: i,
 			});

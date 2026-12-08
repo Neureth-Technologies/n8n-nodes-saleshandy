@@ -115,6 +115,7 @@ Saleshandy tests every new webhook. If its test delivery to your n8n address fai
   - Custom task: title
   - Calls and LinkedIn view/post: a task note only
 - **What Saleshandy's API cannot do (yet):** delete sequences, steps, prospects, fields, notes, webhooks or email accounts; remove a prospect from a sequence (set its status to Finished or Paused instead); create do-not-contact lists or remove items from them; manage email templates.
+- **Completing tasks:** *Task → Complete* asks for the **Task Type**. Choose *Call* for call tasks: Saleshandy needs the call outcome for them, so the node then asks for it.
 - **Behaviour we saw on 5 Dec 2026:**
   - A snoozed task can't be completed until it is due again.
   - *Get Team Stats* and *Client → Assign* need a plan or role that includes them.

@@ -270,3 +270,64 @@ test('trigger delete clears stored values, and reactivation restores them', asyn
 	assert.equal(store.webhookId, 'w1');
 	assert.equal(store.secret, 's3cret');
 });
+
+// Second pass over the same review rules: every optional input sits in a collection.
+const { executeWork } = require('../dist/nodes/Saleshandy/resources/work.js');
+const { executeProspect } = require('../dist/nodes/Saleshandy/resources/prospect.js');
+
+test('only mode pickers stay as optional inputs at the top level', () => {
+	const allowed = new Set(['resource', 'operation', 'returnAll', 'limit', 'simplify', 'waitForCompletion', 'maxWaitSeconds',
+		'conflictAction', 'identifyBy', 'permission', 'resourceType', 'completeTaskType', 'reportType']);
+	const loose = props().filter((p) => !p.required && !['collection', 'fixedCollection'].includes(p.type) && !allowed.has(p.name));
+	assert.deepEqual(loose.map((p) => p.name), []);
+});
+
+test('Task → Complete sends the call outcome only for call tasks', async () => {
+	const complete = async (params) => {
+		const ctx = fakeContext([{ body: { payload: { task: { status: 'completed' } } } }]);
+		ctx.getNodeParameter = (name, _i, fallback) => ({ resource: 'task', operation: 'complete', taskId: 't1', ...params })[name] ?? fallback;
+		await executeWork.call(ctx, 'task', 'complete', 0);
+		return ctx.sent[0].body;
+	};
+	assert.deepEqual(await complete({ completeTaskType: 'call', callOutcome: 'Interested' }), { callOutcome: 'Interested' });
+	assert.deepEqual(await complete({ callOutcome: 'Interested' }), {});
+	const outcome = props().find((p) => p.name === 'callOutcome');
+	assert.equal(outcome.required, true);
+	assert.deepEqual(outcome.displayOptions.show.completeTaskType, ['call']);
+});
+
+test('Change Status reads Resume After from its Options', async () => {
+	const status = async (params) => {
+		const ctx = fakeContext([{ body: { payload: { success: 1 } } }]);
+		ctx.getNodeParameter = (name, _i, fallback) =>
+			({ sequenceId: 'seq1', prospectIds: 'p1', ...params })[name] ?? fallback;
+		await executeProspect.call(ctx, 'updateStatus', 0);
+		return ctx.sent[0].body;
+	};
+	assert.equal((await status({ status: 'paused', statusOptions: { pauseDelayInDays: 2 } })).pauseDelayInDays, 2);
+	assert.equal((await status({ status: 'paused' })).pauseDelayInDays, undefined);
+	assert.equal((await status({ status: 'active', statusOptions: { pauseDelayInDays: 2 } })).pauseDelayInDays, undefined);
+});
+
+test('Send Test Email reads Preview Text from Additional Fields', async () => {
+	const send = async (testEmailFields) => {
+		const ctx = fakeContext([{ body: { message: 'sent' } }]);
+		ctx.getNodeParameter = (name, _i, fallback) =>
+			({ sequenceId: 'seq1', to: 'a@example.com', fromEmailAccountId: 'e1', subject: 'S', content: '<p>x</p>', testEmailFields })[name] ?? fallback;
+		await executeSequence.call(ctx, 'sendTestEmail', 0);
+		return ctx.sent[0].body;
+	};
+	assert.equal((await send({ preheader: 'Hello' })).preheader, 'Hello');
+	assert.equal('preheader' in (await send({})), false);
+});
+
+test('Get Sending Accounts returns none when Saleshandy says the sequence has none', async () => {
+	const accounts = async (status, body) => {
+		const ctx = fakeContext([{ statusCode: status, body }]);
+		ctx.getNodeParameter = (name, _i, fallback) => ({ sequenceId: 'seq1' })[name] ?? fallback;
+		return executeSequence.call(ctx, 'getEmailAccounts', 0);
+	};
+	assert.deepEqual(await accounts(400, { error: true, type: 'general', code: 4000, message: 'Failed to fetch sequence email accounts' }), []);
+	assert.deepEqual(await accounts(200, { payload: { emailAccount: [{ id: 'e1' }] } }), [{ id: 'e1' }]);
+	await assert.rejects(accounts(400, { error: true, type: 'general', code: 400, message: 'Sequence not found' }), /Sequence not found|Check/);
+});

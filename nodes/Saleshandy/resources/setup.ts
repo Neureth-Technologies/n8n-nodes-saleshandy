@@ -78,12 +78,21 @@ const CURRENCIES = ['AED', 'AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'EUR', 'GBP', 'HKD
 export const setupFields: INodeProperties[] = [
 	// ---------- Field ----------
 	{
-		displayName: 'Include System Fields',
-		name: 'systemFields',
-		type: 'boolean',
-		default: true,
-		description: 'Whether to include built-in fields such as First Name and Email',
+		displayName: 'Options',
+		name: 'fieldOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
 		displayOptions: { show: show(F, 'getAll') },
+		options: [
+			{
+				displayName: 'Include System Fields',
+				name: 'systemFields',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to include built-in fields such as First Name and Email. They are included when this is left out.',
+			},
+		],
 	},
 	{
 		displayName: 'Label',
@@ -124,6 +133,7 @@ export const setupFields: INodeProperties[] = [
 		displayName: 'Currency',
 		name: 'currencyCode',
 		type: 'options',
+		required: true,
 		default: 'USD',
 		options: CURRENCIES.map((c) => ({ name: c, value: c })),
 		displayOptions: { show: { ...show(F, 'create'), fieldType: ['currency'] } },
@@ -290,6 +300,7 @@ export const setupFields: INodeProperties[] = [
 	{
 		displayName: 'Sending Days',
 		name: 'days',
+		required: true,
 		type: 'multiOptions',
 		default: [1, 2, 3, 4, 5],
 		options: DAYS,
@@ -298,6 +309,7 @@ export const setupFields: INodeProperties[] = [
 	{
 		displayName: 'Start Time',
 		name: 'startTime',
+		required: true,
 		type: 'string',
 		default: '09:00',
 		placeholder: 'e.g. 09:00',
@@ -307,6 +319,7 @@ export const setupFields: INodeProperties[] = [
 	{
 		displayName: 'End Time',
 		name: 'endTime',
+		required: true,
 		type: 'string',
 		default: '18:00',
 		placeholder: 'e.g. 18:00',
@@ -363,35 +376,82 @@ export const setupFields: INodeProperties[] = [
 		displayOptions: { show: show(D, 'addItems') },
 	},
 	{
-		displayName: 'Item Type',
-		name: 'itemType',
-		type: 'options',
-		default: 'all',
-		options: [
-			{ name: 'All', value: 'all' },
-			{ name: 'Domain', value: 'domain' },
-			{ name: 'Email', value: 'email' },
-		],
-		displayOptions: { show: show(D, ['getItems', 'searchItems']) },
-	},
-	{
-		displayName: 'Search',
-		name: 'search',
+		displayName: 'Email or Domain',
+		name: 'itemSearch',
 		type: 'string',
+		required: true,
 		default: '',
 		placeholder: 'e.g. example.com',
-		displayOptions: { show: show(D, ['getAll', 'getItems', 'searchItems']) },
+		description: 'The email address or domain to look for across all lists',
+		displayOptions: { show: show(D, 'searchItems') },
+	},
+	{
+		displayName: 'Filters',
+		name: 'dncListFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: { show: show(D, 'getAll') },
+		options: [
+			{
+				displayName: 'List Name Contains',
+				name: 'search',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. competitors',
+			},
+		],
+	},
+	{
+		displayName: 'Filters',
+		name: 'dncItemFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: { show: show(D, ['getItems', 'searchItems']) },
+		options: [
+			{
+				displayName: 'Item Type',
+				name: 'itemType',
+				type: 'options',
+				default: 'all',
+				options: [
+					{ name: 'All', value: 'all' },
+					{ name: 'Domain', value: 'domain' },
+					{ name: 'Email', value: 'email' },
+				],
+			},
+			{
+				displayName: 'Search',
+				name: 'search',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. example.com',
+				description: 'Only items containing this text',
+				displayOptions: { show: { '/operation': ['getItems'] } },
+			},
+		],
 	},
 
 	// ---------- Client ----------
 	...returnAllAndLimit(show(C, 'getAll')),
 	{
-		displayName: 'Search',
-		name: 'clientSearch',
-		type: 'string',
-		default: '',
-		description: 'Matches name, email or company',
+		displayName: 'Filters',
+		name: 'clientFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
 		displayOptions: { show: show(C, 'getAll') },
+		options: [
+			{
+				displayName: 'Search',
+				name: 'search',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. Acme',
+				description: 'Matches name, email or company',
+			},
+		],
 	},
 	{ displayName: 'First Name', name: 'firstName', type: 'string', required: true, default: '', placeholder: 'e.g. Nathan', displayOptions: { show: show(C, 'create') } },
 	{ displayName: 'Last Name', name: 'lastName', type: 'string', required: true, default: '', placeholder: 'e.g. Smith', displayOptions: { show: show(C, 'create') } },
@@ -432,6 +492,7 @@ export const setupFields: INodeProperties[] = [
 		displayName: 'Client Name or ID',
 		name: 'clientId',
 		type: 'options',
+		required: true,
 		typeOptions: { loadOptionsMethod: 'getClients' },
 		default: '',
 		description:
@@ -461,7 +522,7 @@ export async function executeSetup(
 	switch (key) {
 		// ----- Field -----
 		case 'field:getAll': {
-			const systemFields = this.getNodeParameter('systemFields', i) as boolean;
+			const systemFields = (this.getNodeParameter('fieldOptions', i, {}) as IDataObject).systemFields !== false;
 			const response = await apiRequest(this, {
 				method: 'GET',
 				path: '/fields',
@@ -625,7 +686,7 @@ export async function executeSetup(
 
 		// ----- Do-not-contact -----
 		case 'doNotContact:getAll': {
-			const search = this.getNodeParameter('search', i, '') as string;
+			const { search } = this.getNodeParameter('dncListFilters', i, {}) as IDataObject;
 			return await paginate(
 				this,
 				{
@@ -643,16 +704,14 @@ export async function executeSetup(
 			);
 		}
 		case 'doNotContact:getItems': {
+			const filters = this.getNodeParameter('dncItemFilters', i, {}) as IDataObject;
 			const dncListId = encodeURIComponent(this.getNodeParameter('dncListId', i) as string);
 			return await paginate(
 				this,
 				{
 					method: 'GET',
 					path: `/dnc/${dncListId}`,
-					qs: compact({
-						type: this.getNodeParameter('itemType', i) as string,
-						search: this.getNodeParameter('search', i, '') as string,
-					}),
+					qs: compact({ type: filters.itemType ?? 'all', search: filters.search }),
 					location: 'qs',
 					pageKey: 'page',
 					sizeKey: 'pageSize',
@@ -665,14 +724,15 @@ export async function executeSetup(
 			);
 		}
 		case 'doNotContact:searchItems': {
+			const filters = this.getNodeParameter('dncItemFilters', i, {}) as IDataObject;
 			return await paginate(
 				this,
 				{
 					method: 'GET',
 					path: '/dnc/item/search',
 					qs: compact({
-						type: this.getNodeParameter('itemType', i) as string,
-						search: this.getNodeParameter('search', i, '') as string,
+						type: filters.itemType ?? 'all',
+						search: this.getNodeParameter('itemSearch', i) as string,
 					}),
 					location: 'qs',
 					pageKey: 'page',
@@ -698,7 +758,7 @@ export async function executeSetup(
 
 		// ----- Client -----
 		case 'client:getAll': {
-			const search = this.getNodeParameter('clientSearch', i, '') as string;
+			const { search } = this.getNodeParameter('clientFilters', i, {}) as IDataObject;
 			return await paginate(
 				this,
 				{
@@ -736,7 +796,7 @@ export async function executeSetup(
 			const response = await apiRequest(this, {
 				method: 'POST',
 				path: `/clients/assign/${resourceType}`,
-				body: compact({ resourceIds, clientId: this.getNodeParameter('clientId', i, '') as string }),
+				body: { resourceIds, clientId: this.getNodeParameter('clientId', i) as string },
 				itemIndex: i,
 			});
 			return { assigned: resourceIds.length, resourceType, message: response.message };

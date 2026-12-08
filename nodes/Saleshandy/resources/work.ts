@@ -126,13 +126,24 @@ export const workFields: INodeProperties[] = [
 		displayOptions: { show: show(T, ['snooze', 'snoozeMany']) },
 	},
 	{
+		displayName: 'Task Type',
+		name: 'completeTaskType',
+		type: 'options',
+		default: 'other',
+		options: [
+			{ name: 'Call', value: 'call', description: 'Saleshandy needs the call outcome' },
+			{ name: 'Other', value: 'other', description: 'Email, LinkedIn, WhatsApp or custom task' },
+		],
+		displayOptions: { show: show(T, 'complete') },
+	},
+	{
 		displayName: 'Call Outcome',
 		name: 'callOutcome',
 		type: 'options',
+		required: true,
 		default: 'Interested',
-		description: 'Required when completing a call task',
 		options: CALL_OUTCOMES,
-		displayOptions: { show: show(T, 'complete') },
+		displayOptions: { show: { ...show(T, 'complete'), completeTaskType: ['call'] } },
 	},
 	{
 		displayName: 'Bulk Action ID',
@@ -345,16 +356,25 @@ export const workFields: INodeProperties[] = [
 	},
 	simplifyToggle(show(I, 'getAll')),
 	{
-		displayName: 'Category',
-		name: 'outcomeCategory',
-		type: 'options',
-		default: 'all',
-		options: [
-			{ name: 'All', value: 'all' },
-			{ name: 'Custom', value: 'custom' },
-			{ name: 'Default', value: 'default' },
-		],
+		displayName: 'Filters',
+		name: 'outcomeFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
 		displayOptions: { show: show(I, 'getOutcomes') },
+		options: [
+			{
+				displayName: 'Category',
+				name: 'category',
+				type: 'options',
+				default: 'all',
+				options: [
+					{ name: 'All', value: 'all' },
+					{ name: 'Custom', value: 'custom' },
+					{ name: 'Default', value: 'default' },
+				],
+			},
+		],
 	},
 
 	// ---------- Note ----------
@@ -609,7 +629,8 @@ export async function executeWork(
 			);
 		}
 		case 'task:complete': {
-			const callOutcome = this.getNodeParameter('callOutcome', i, '') as string;
+			const isCall = this.getNodeParameter('completeTaskType', i, 'other') === 'call';
+			const callOutcome = isCall ? (this.getNodeParameter('callOutcome', i) as string) : undefined;
 			const payload = payloadOf(
 				await apiRequest(this, { method: 'POST', path: `${taskPath()}/complete`, body: compact({ callOutcome }), itemIndex: i }),
 			) as IDataObject;
@@ -740,7 +761,7 @@ export async function executeWork(
 			return (Array.isArray(response.payload) ? response.payload : []) as IDataObject[];
 		}
 		case 'inbox:getOutcomes': {
-			const which = this.getNodeParameter('outcomeCategory', i) as string;
+			const which = String((this.getNodeParameter('outcomeFilters', i, {}) as IDataObject).category ?? 'all');
 			const categories = which === 'all' ? ['default', 'custom'] : [which];
 			const out: IDataObject[] = [];
 			for (const category of categories) {

@@ -321,6 +321,12 @@ export const subsequenceFields: INodeProperties[] = [
 				description: "Whether this subsequence's emails send with 3× weight over its parent",
 			},
 			{
+				...conditionsField('newConditionsUi', null),
+				displayName: 'Replace Conditions With',
+				description:
+					'New entry conditions. They replace all current conditions. All must match (AND); Saleshandy rejects combinations it does not support.',
+			},
+			{
 				displayName: 'Schedule Name or ID',
 				name: 'scheduleId',
 				type: 'options',
@@ -330,19 +336,6 @@ export const subsequenceFields: INodeProperties[] = [
 					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 		],
-	},
-	{
-		displayName: 'Replace Conditions',
-		name: 'replaceConditions',
-		type: 'boolean',
-		default: false,
-		description: 'Whether to replace all current conditions with new ones',
-		displayOptions: { show: show(S, 'update') },
-	},
-	{
-		...conditionsField('newConditionsUi', null),
-		displayName: 'New Conditions',
-		displayOptions: { show: { ...show(S, 'update'), replaceConditions: [true] } },
 	},
 ];
 
@@ -603,9 +596,9 @@ export async function executeSubsequence(
 	if (operation === 'update') {
 		const subsequenceId = encodeURIComponent(this.getNodeParameter('subsequenceId', i) as string);
 		const fields = this.getNodeParameter('updateFields', i, {}) as IDataObject;
-		const replace = this.getNodeParameter('replaceConditions', i, false) as boolean;
-		const conditions = replace
-			? readConditions(this.getNodeParameter('newConditionsUi', i, {}) as IDataObject)
+		// Conditions are replaced only when the user added "Replace Conditions With".
+		const conditions = fields.newConditionsUi
+			? readConditions(fields.newConditionsUi as IDataObject)
 			: undefined;
 		const response = await apiRequest(this, {
 			method: 'PATCH',
