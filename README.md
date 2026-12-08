@@ -72,13 +72,37 @@ When you switch the workflow on, the trigger registers its own webhook in Salesh
 - **Saleshandy's sample event:** when a webhook is created or switched back on, Saleshandy sends one sample (a prospect named "Piyush"). The trigger skips it on live workflows and shows it while you test in n8n, so you can see the data shape.
 - **What we saw on 5 Dec 2026:** Saleshandy did not send *Task Created* for a task made through its API, or *Prospect Unsubscribed* for an unsubscribe made through its API. Real *Prospect Outcome Changed* events carry no timestamp, so use `receivedAt`.
 
-> **Switching off:** Saleshandy's API has no way to delete or pause a webhook. When you turn the workflow off for good, delete its webhook in **Saleshandy → Settings → Webhook**. Otherwise Saleshandy keeps sending, and emails you about failed deliveries. Switching the same workflow on again reuses the webhook instead of creating a second one.
+### Switching a trigger workflow off for good
 
-If Saleshandy's test delivery to your n8n address fails, it keeps the new webhook paused, and the node tells you so. Make sure your n8n webhook address is reachable from the internet, delete the paused webhook in Saleshandy, and switch the workflow on again.
+Saleshandy's API has no way to delete or pause a webhook, so the trigger can't remove its webhook when you switch the workflow off. To stop Saleshandy sending:
+
+1. Switch the workflow off in n8n.
+2. In Saleshandy, open **Settings → Webhook**.
+3. Find the webhook named `n8n · ` followed by the workflow's name (test runs end in `(test)`).
+4. Delete it.
+
+If you skip this, Saleshandy keeps sending to the old address and emails you about failed deliveries.
+
+When the workflow is switched off, the trigger forgets the webhook's ID and check value inside n8n. If you switch the same workflow on again before deleting the webhook, the trigger finds it by address and events, restores both values from its headers, and reuses it instead of creating a second one.
+
+### If Saleshandy leaves the new webhook paused
+
+Saleshandy tests every new webhook. If its test delivery to your n8n address fails, it keeps the webhook paused, and the node tells you so. To fix it:
+
+1. Make sure your n8n webhook address is reachable from the internet.
+2. Delete the paused webhook in **Saleshandy → Settings → Webhook**.
+3. Switch the workflow on again.
 
 ## Usage notes
 
-- **New sequences start active in Saleshandy, with your default mailbox attached.** *Sequence → Create* has **Start Paused** (on by default), so prospects added later don't start receiving emails by surprise. To start one, it needs at least one email step; then use *Resume*.
+- **New sequences start active in Saleshandy, with your default mailbox attached.** *Sequence → Create* pauses the new sequence straight away, so prospects added later don't start receiving emails by surprise. To leave it active, add **Start Paused** under *Additional Fields* and switch it off. To start a paused sequence, it needs at least one email step; then use *Resume*.
+- **Operations that act on live sending or use credits:**
+  - *Inbox → Reply* sends a real email to the recipients.
+  - *Sequence → Pause* and *Resume* change sending for every prospect in the sequence.
+  - *Prospect → Unsubscribe* and *Change Status in Sequence* change who receives your live sequences.
+  - *Email Account → Update Many* applies its settings to live sending from every chosen account.
+  - *Sequence → Verify Prospect Emails* (and **Verify Emails** on imports) uses your Saleshandy email-verification credits.
+  - *Analytic → Export Sent Emails* doesn't return the file: Saleshandy emails the CSV to the login address of the API key's owner.
 - **Imports go out as one request.** *Import* and *Import to Sequence* turn each input item into one prospect and send them all in one import, in chunks of 10,000. Saleshandy allows up to 100,000 prospects or 90 MB per import. With **Wait Until Finished** on, the node waits for Saleshandy to finish and returns any report of failed rows.
 - **Return All** follows each list's own paging. Saleshandy uses several layouts: pages of 10/20/50/100 for prospects, up to 1,000 for sequences, skip/take for notes, and page/limit for the inbox.
 - **Searching prospects** matches a whole first or last name, or the full email address. Part of a word does not match.

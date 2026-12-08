@@ -3,7 +3,6 @@ import { NodeOperationError } from 'n8n-workflow';
 import {
 	asNodeError,
 	compact,
-	notice,
 	parseJson,
 	payloadOf,
 	returnAllAndLimit,
@@ -42,7 +41,7 @@ export const setupOperations: INodeProperties[] = [
 		{ name: 'Get Connection Status', value: 'getConnectStatus', description: 'Check a reconnect started earlier', action: 'Get connection status' },
 		{ name: 'Get Many', value: 'getAll', description: 'Retrieve a list of sending email accounts', action: 'Get many email accounts' },
 		{ name: 'Reconnect', value: 'reconnect', description: 'Reconnect disconnected SMTP/IMAP email accounts', action: 'Reconnect email accounts' },
-		{ name: 'Update Many', value: 'updateMany', description: 'Change sender name, daily limit, signature or ramp-up of accounts', action: 'Update many email accounts' },
+		{ name: 'Update Many', value: 'updateMany', description: 'Change sender name, daily limit, signature or ramp-up of accounts. These settings apply to live sending from every chosen account.', action: 'Update many email accounts' },
 	], 'getAll'),
 	op(SC, [
 		{ name: 'Create', value: 'create', description: 'Create a sending schedule', action: 'Create a schedule' },
@@ -230,7 +229,6 @@ export const setupFields: INodeProperties[] = [
 		description: 'The requestId returned by Reconnect',
 		displayOptions: { show: show(A, 'getConnectStatus') },
 	},
-	notice(show(A, 'updateMany'), 'These settings apply to live sending from every chosen account.', 'accountNotice'),
 	{
 		displayName: 'Sender First Name',
 		name: 'senderFirstName',

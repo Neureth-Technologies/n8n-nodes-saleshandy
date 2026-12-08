@@ -109,17 +109,6 @@ export function waitFields(when: Show, what: string): INodeProperties[] {
 	];
 }
 
-/** A short notice shown above risky operations. */
-export function notice(when: Show, text: string, name = 'liveNotice'): INodeProperties {
-	return {
-		displayName: text,
-		name,
-		type: 'notice',
-		default: '',
-		displayOptions: { show: when },
-	};
-}
-
 /** Reads a resource locator (or plain string) parameter as its ID. */
 export function getId(ctx: IExecuteFunctions, name: string, i: number): string {
 	const value = ctx.getNodeParameter(name, i, '', { extractValue: true }) as string;

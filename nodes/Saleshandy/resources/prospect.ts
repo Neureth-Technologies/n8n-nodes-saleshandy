@@ -8,7 +8,6 @@ import { NodeOperationError } from 'n8n-workflow';
 import {
 	compact,
 	getId,
-	notice,
 	payloadOf,
 	returnAllAndLimit,
 	sequenceLocator,
@@ -33,18 +32,18 @@ export const prospectOperations: INodeProperties = {
 	options: [
 		{ name: 'Add Tags', value: 'addTags', description: 'Tag prospects, creating tags that do not exist yet', action: 'Add tags to prospects' },
 		{ name: 'Add to Sequence', value: 'addToSequence', description: 'Put existing prospects (by ID) into a sequence step', action: 'Add prospects to a sequence' },
-		{ name: 'Change Status in Sequence', value: 'updateStatus', description: 'Mark prospects active, paused, finished, replied or unsubscribed in a sequence', action: 'Change prospect status in a sequence' },
+		{ name: 'Change Status in Sequence', value: 'updateStatus', description: 'Mark prospects active, paused, finished, replied or unsubscribed in a sequence. This changes who receives your live sequences.', action: 'Change prospect status in a sequence' },
 		{ name: 'Check Email Verification', value: 'checkVerification', description: 'Look up the verification status of email addresses', action: 'Check email verification of prospects' },
 		{ name: 'Get Import Status', value: 'getImportStatus', description: 'Check an import started earlier', action: 'Get import status' },
 		{ name: 'Get Many', value: 'getAll', description: 'Retrieve a list of prospects', action: 'Get many prospects' },
 		{ name: 'Get Notes', value: 'getNotes', description: 'List the notes on a prospect', action: 'Get notes of a prospect' },
 		{ name: 'Get Sequence History', value: 'getSequenceHistory', description: 'List the sequences a prospect has been in and their status', action: 'Get sequence history of a prospect' },
 		{ name: 'Get Tags', value: 'getTags', description: 'List the prospect tags in the account', action: 'Get prospect tags' },
-		{ name: 'Import', value: 'import', description: 'Create or update prospects from the input items, in one import', action: 'Import prospects' },
-		{ name: 'Import to Sequence', value: 'importToSequence', description: 'Create or update prospects and put them into a sequence step, in one import', action: 'Import prospects to a sequence' },
+		{ name: 'Import', value: 'import', description: 'Create or update prospects. All input items go to Saleshandy as one import (up to 10,000 per request).', action: 'Import prospects' },
+		{ name: 'Import to Sequence', value: 'importToSequence', description: 'Create or update prospects and put them into a sequence step. All input items go as one import (up to 10,000 per request).', action: 'Import prospects to a sequence' },
 		{ name: 'Remove Tags', value: 'removeTags', description: 'Remove tags from prospects', action: 'Remove tags from prospects' },
 		{ name: 'Set Outcome', value: 'setOutcome', description: 'Set the outcome (e.g. Interested) and deal value of prospects', action: 'Set outcome of prospects' },
-		{ name: 'Unsubscribe', value: 'unsubscribe', description: 'Unsubscribe prospects from all future emails', action: 'Unsubscribe prospects' },
+		{ name: 'Unsubscribe', value: 'unsubscribe', description: 'Unsubscribe prospects from all future emails. This changes who receives your live sequences.', action: 'Unsubscribe prospects' },
 		{ name: 'Update Fields', value: 'updateFields', description: "Change a prospect's field values", action: 'Update fields of a prospect' },
 	],
 	default: 'getAll',
@@ -57,11 +56,6 @@ export const prospectFields: INodeProperties[] = [
 	stepSelect(show(R, ['importToSequence', 'addToSequence'])),
 
 	// Import (one prospect per input item, sent together)
-	notice(
-		show(R, importOps),
-		'All input items go to Saleshandy as one import (up to 10,000 per request). Each item becomes one prospect.',
-		'importNotice',
-	),
 	{
 		displayName: 'Email',
 		name: 'email',
@@ -173,7 +167,6 @@ export const prospectFields: INodeProperties[] = [
 		description: 'One or more prospect IDs, separated by commas',
 		displayOptions: { show: show(R, ['addToSequence', 'updateStatus', 'unsubscribe']) },
 	},
-	notice(show(R, ['unsubscribe', 'updateStatus']), 'This changes who receives your live sequences.'),
 
 	// Status
 	{
@@ -374,12 +367,22 @@ export const prospectFields: INodeProperties[] = [
 	},
 	simplifyToggle(show(R, 'getAll')),
 	{
-		displayName: 'Search',
-		name: 'tagSearch',
-		type: 'string',
-		default: '',
-		description: 'Only tags whose name contains this text',
+		displayName: 'Filters',
+		name: 'tagFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
 		displayOptions: { show: show(R, 'getTags') },
+		options: [
+			{
+				displayName: 'Search',
+				name: 'search',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. webinar',
+				description: 'Only tags whose name contains this text',
+			},
+		],
 	},
 ];
 
@@ -484,7 +487,7 @@ export async function executeProspect(
 			return simplify ? list.map(simplifyProspect) : list;
 		}
 		case 'getTags': {
-			const search = this.getNodeParameter('tagSearch', i, '') as string;
+			const { search } = this.getNodeParameter('tagFilters', i, {}) as IDataObject;
 			const response = await apiRequest(this, {
 				method: 'GET',
 				path: '/prospects/tags',

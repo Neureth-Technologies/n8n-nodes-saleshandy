@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-saleshandy",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Saleshandy for n8n: sequences, prospects, unified inbox, tasks and analytics, plus an instant trigger for replies, opens, clicks, bounces and more. Built by Neureth Technologies.",
   "license": "MIT",
   "homepage": "https://github.com/Neureth-Technologies/n8n-nodes-saleshandy#readme",

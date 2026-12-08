@@ -135,13 +135,6 @@ export class SaleshandyTrigger implements INodeType {
 		],
 		properties: [
 			{
-				displayName:
-					"Saleshandy's API can't delete webhooks. When you switch this workflow off for good, delete its webhook in Saleshandy → Settings → Webhook. It is named \"n8n · \" followed by this workflow's name. Otherwise Saleshandy keeps sending to it and emails you about failed deliveries.",
-				name: 'deleteNotice',
-				type: 'notice',
-				default: '',
-			},
-			{
 				displayName: 'Events',
 				name: 'events',
 				type: 'multiOptions',
@@ -227,8 +220,14 @@ export class SaleshandyTrigger implements INodeType {
 			},
 
 			async delete(this: IHookFunctions): Promise<boolean> {
-				// Saleshandy's API has no delete or pause for webhooks. Keep what we know, so switching the
-				// workflow on again reuses the same webhook instead of creating a second one.
+				// Saleshandy's API has no delete or pause for webhooks, so the webhook itself stays in
+				// Saleshandy (the README explains how to remove it). Clear what create stored here;
+				// switching the workflow on again still reuses the same webhook, because checkExists
+				// finds it by URL and events and restores the ID and secret from its headers.
+				const data = this.getWorkflowStaticData('node');
+				data.webhookId = undefined;
+				data.secret = undefined;
+				data.seen = undefined;
 				return true;
 			},
 		},

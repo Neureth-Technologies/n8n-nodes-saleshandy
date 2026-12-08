@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 (2026-12-08)
+
+Changes from n8n's manual review for verification.
+
+- Optional inputs now sit in collections:
+  - *Prospect → Get Tags*: **Search** is under **Filters**.
+  - *Sequence → Create*: **Start Paused** is under **Additional Fields**. New sequences are still paused when it is left out.
+  - *Analytic → Export Sent Emails*: **Sequence IDs** is under **Filters** and stays optional.
+- *Analytic → Get Engagement Report*: **Sequence IDs** is now a required field.
+- The warning notices on the node forms are gone. Each one-line warning is now part of its operation's description. The trigger's steps for removing a webhook in Saleshandy are in the README.
+- Saleshandy Trigger: switching a workflow off now clears the webhook ID, check value and remembered events stored in n8n. Switching it on again still reuses the same Saleshandy webhook.
+
+Workflows built on 0.1.x need one change: a *Sequence → Create* node that had **Start Paused** switched off must add it again under **Additional Fields** and switch it off, or the new sequence will be paused.
+
 ## 0.1.1 (2026-12-07)
 
 Documentation only. The node, credential and trigger are unchanged.

@@ -4,7 +4,6 @@ import {
 	CALL_OUTCOMES,
 	compact,
 	getId,
-	notice,
 	payloadOf,
 	returnAllAndLimit,
 	sequenceLocator,
@@ -53,7 +52,7 @@ export const workOperations: INodeProperties[] = [
 		{ name: 'Get Reply Categories', value: 'getCategories', description: 'List reply categories such as Interested or Not Now', action: 'Get reply categories' },
 		{ name: 'Get Thread', value: 'getThread', description: 'Retrieve a whole email thread', action: 'Get a thread' },
 		{ name: 'Get Unread Count', value: 'getUnreadCount', description: 'Count unread threads', action: 'Get unread thread count' },
-		{ name: 'Reply', value: 'reply', description: 'Send a reply in a thread', action: 'Reply to a thread' },
+		{ name: 'Reply', value: 'reply', description: 'Send a reply in a thread. This sends a real email to the recipients.', action: 'Reply to a thread' },
 	], 'getAll'),
 	op(N, [
 		{ name: 'Create', value: 'create', description: 'Add a note to one or more prospects', action: 'Create a note' },
@@ -64,7 +63,7 @@ export const workOperations: INodeProperties[] = [
 		{ name: 'Upload', value: 'upload', description: 'Upload a file to attach to email steps or replies', action: 'Upload an attachment' },
 	], 'upload'),
 	op(AN, [
-		{ name: 'Export Sent Emails', value: 'exportSentEmails', description: 'Email a CSV of sent emails to your Saleshandy login address', action: 'Export sent emails' },
+		{ name: 'Export Sent Emails', value: 'exportSentEmails', description: 'Saleshandy emails a CSV of sent emails to the login address of the API key owner', action: 'Export sent emails' },
 		{ name: 'Get Email Account Stats', value: 'getAccountStats', description: 'Sending, reply and health numbers for one email account', action: 'Get email account stats' },
 		{ name: 'Get Engagement Report', value: 'getEngagement', description: 'One row per email sent: opens, clicks, replies', action: 'Get engagement report' },
 		{ name: 'Get Sequence Stats', value: 'getSequenceStats', description: 'Prospect and email totals for a sequence', action: 'Get sequence stats' },
@@ -255,7 +254,6 @@ export const workFields: INodeProperties[] = [
 		description: 'The email in the thread to read or answer',
 		displayOptions: { show: show(I, ['getEmail', 'reply']) },
 	},
-	notice(show(I, 'reply'), 'This sends a real email to the recipients.', 'replyNotice'),
 	{
 		displayName: 'To',
 		name: 'to',
@@ -456,12 +454,31 @@ export const workFields: INodeProperties[] = [
 		displayName: 'Sequence IDs',
 		name: 'sequenceIds',
 		type: 'string',
+		required: true,
 		default: '',
-		description: 'Separated by commas. Required for the engagement report; optional for the export.',
-		displayOptions: { show: show(AN, ['getEngagement', 'exportSentEmails']) },
+		placeholder: 'e.g. Xq7MkR2PdN, Lp3QwE8ZtY',
+		description: 'One or more sequence IDs, separated by commas',
+		displayOptions: { show: show(AN, 'getEngagement') },
+	},
+	{
+		displayName: 'Filters',
+		name: 'exportFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: { show: show(AN, 'exportSentEmails') },
+		options: [
+			{
+				displayName: 'Sequence IDs',
+				name: 'sequenceIds',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. Xq7MkR2PdN, Lp3QwE8ZtY',
+				description: 'Only emails from these sequences, separated by commas. Every sequence when left out.',
+			},
+		],
 	},
 	...returnAllAndLimit(show(AN, 'getEngagement'), 100000),
-	notice(show(AN, 'exportSentEmails'), 'Saleshandy emails the CSV to the login address of the API key owner.', 'exportNotice'),
 	{
 		displayName: 'Report Type',
 		name: 'reportType',
@@ -844,11 +861,12 @@ export async function executeWork(
 			);
 		}
 		case 'analytics:exportSentEmails': {
+			const extra = this.getNodeParameter('exportFilters', i, {}) as IDataObject;
 			const response = await apiRequest(this, {
 				method: 'POST',
 				path: '/analytics/email-sent-details',
 				body: compact({
-					sequenceIds: toList(this.getNodeParameter('sequenceIds', i, '')),
+					sequenceIds: toList(extra.sequenceIds),
 					startDate: day(this.getNodeParameter('startDate', i)),
 					endDate: day(this.getNodeParameter('endDate', i)),
 				}),

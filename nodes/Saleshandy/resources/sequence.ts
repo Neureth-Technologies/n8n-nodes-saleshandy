@@ -2,7 +2,6 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import {
 	compact,
 	getId,
-	notice,
 	payloadOf,
 	returnAllAndLimit,
 	sequenceLocator,
@@ -38,17 +37,17 @@ export const sequenceOperations: INodeProperties = {
 	options: [
 		{ name: 'Add Sending Accounts', value: 'addEmailAccounts', description: 'Add email accounts that send for a sequence', action: 'Add sending accounts to a sequence' },
 		{ name: 'Change Schedule', value: 'updateSchedule', description: 'Assign a different sending schedule to a sequence', action: 'Change the schedule of a sequence' },
-		{ name: 'Create', value: 'create', description: 'Create a new sequence', action: 'Create a sequence' },
+		{ name: 'Create', value: 'create', description: 'Create a new sequence. It starts paused unless you turn off Start Paused.', action: 'Create a sequence' },
 		{ name: 'Get Many', value: 'getAll', description: 'Retrieve a list of sequences with their steps', action: 'Get many sequences' },
 		{ name: 'Get Sending Accounts', value: 'getEmailAccounts', description: 'List the email accounts that send for a sequence', action: 'Get sending accounts of a sequence' },
 		{ name: 'Get Settings', value: 'getSettings', description: 'Retrieve tracking, unsubscribe and other settings of a sequence', action: 'Get settings of a sequence' },
-		{ name: 'Pause', value: 'pause', description: 'Stop a sequence from sending', action: 'Pause a sequence' },
+		{ name: 'Pause', value: 'pause', description: 'Stop sending to every prospect in a sequence. This changes live sending.', action: 'Pause a sequence' },
 		{ name: 'Remove Sending Accounts', value: 'removeEmailAccounts', description: 'Remove email accounts from a sequence', action: 'Remove sending accounts from a sequence' },
-		{ name: 'Resume', value: 'resume', description: 'Start sending again from a paused sequence', action: 'Resume a sequence' },
+		{ name: 'Resume', value: 'resume', description: 'Start sending again to every prospect in a paused sequence. This changes live sending.', action: 'Resume a sequence' },
 		{ name: 'Send Test Email', value: 'sendTestEmail', description: 'Send a test email from one of the sequence accounts', action: 'Send a test email for a sequence' },
 		{ name: 'Set Sending Priority', value: 'updatePriority', description: 'Choose whether follow-ups or new prospects go first', action: 'Set sending priority of a sequence' },
 		{ name: 'Update Settings', value: 'updateSettings', description: 'Change tracking, unsubscribe and other settings of a sequence', action: 'Update settings of a sequence' },
-		{ name: 'Verify Prospect Emails', value: 'verifyProspects', description: 'Start email verification for the prospects in a sequence', action: 'Verify prospect emails in a sequence' },
+		{ name: 'Verify Prospect Emails', value: 'verifyProspects', description: 'Start email verification for the prospects in a sequence. Uses your Saleshandy email-verification credits.', action: 'Verify prospect emails in a sequence' },
 	],
 	default: 'getAll',
 };
@@ -81,15 +80,6 @@ export const sequenceFields: INodeProperties[] = [
 		displayOptions: { show: show(R, 'create') },
 	},
 	{
-		displayName: 'Start Paused',
-		name: 'startPaused',
-		type: 'boolean',
-		default: true,
-		description:
-			'Whether to pause the new sequence straight away. Saleshandy creates sequences active, so prospects added later would start receiving emails.',
-		displayOptions: { show: show(R, 'create') },
-	},
-	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
 		type: 'collection',
@@ -114,6 +104,14 @@ export const sequenceFields: INodeProperties[] = [
 				default: '',
 				description:
 					'Sending schedule for this sequence. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+			},
+			{
+				displayName: 'Start Paused',
+				name: 'startPaused',
+				type: 'boolean',
+				default: true,
+				description:
+					'Whether to pause the new sequence straight away. The node pauses it when this is left out. Saleshandy creates sequences active, so prospects added later would start receiving emails.',
 			},
 		],
 	},
@@ -189,12 +187,6 @@ export const sequenceFields: INodeProperties[] = [
 			'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 		displayOptions: { show: show(R, ['addEmailAccounts', 'removeEmailAccounts']) },
 	},
-
-	// Pause / resume
-	notice(
-		show(R, ['pause', 'resume']),
-		'This changes live sending for every prospect in the sequence.',
-	),
 
 	// Send test email
 	{
@@ -305,12 +297,6 @@ export const sequenceFields: INodeProperties[] = [
 			},
 		],
 	},
-
-	notice(
-		show(R, 'verifyProspects'),
-		'Verification uses your Saleshandy email-verification credits.',
-		'creditNotice',
-	),
 ];
 
 export async function executeSequence(
@@ -359,7 +345,8 @@ export async function executeSequence(
 			itemIndex: i,
 		});
 		const created = payloadOf(response) as IDataObject;
-		const startPaused = this.getNodeParameter('startPaused', i, true) as boolean;
+		// Pause unless the user added Start Paused and switched it off.
+		const startPaused = extra.startPaused !== false;
 		if (startPaused && created.sequenceId) {
 			await apiRequest(this, {
 				method: 'POST',

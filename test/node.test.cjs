@@ -177,3 +177,96 @@ test('sample is skipped on live workflows but shown while testing', async () => 
 	assert.equal((await deliver('webhook')).workflowData, undefined);
 	assert.equal((await deliver('manual')).workflowData[0].length, 1);
 });
+
+// n8n manual review, 8 Dec 2026: optional inputs in collections, required where needed, no notices.
+const { Saleshandy } = require('../dist/nodes/Saleshandy/Saleshandy.node.js');
+const { executeSequence } = require('../dist/nodes/Saleshandy/resources/sequence.js');
+
+const shownFor = (prop, resource, operation) => {
+	const show = prop.displayOptions?.show ?? {};
+	return (show.resource ?? []).includes(resource) && (show.operation ?? []).includes(operation);
+};
+const props = () => new Saleshandy().description.properties;
+
+test('no notices on the node forms', () => {
+	const all = [...props(), ...new SaleshandyTrigger().description.properties];
+	assert.deepEqual(all.filter((p) => p.type === 'notice').map((p) => p.name), []);
+});
+
+test('optional inputs sit in collections', () => {
+	const list = props();
+	assert.equal(list.some((p) => p.name === 'tagSearch' || p.name === 'startPaused'), false);
+	const tagFilters = list.find((p) => p.name === 'tagFilters');
+	assert.equal(tagFilters.type, 'collection');
+	assert.ok(shownFor(tagFilters, 'prospect', 'getTags'));
+	assert.ok(tagFilters.options.some((o) => o.name === 'search'));
+	const createExtra = list.find((p) => p.name === 'additionalFields' && shownFor(p, 'sequence', 'create'));
+	const startPaused = createExtra.options.find((o) => o.name === 'startPaused');
+	assert.equal(startPaused.default, true);
+});
+
+test('engagement report requires sequence IDs; the export keeps them optional', () => {
+	const list = props();
+	const ids = list.filter((p) => p.name === 'sequenceIds' && p.displayOptions?.show?.resource?.includes('analytics'));
+	assert.equal(ids.length, 1);
+	assert.equal(ids[0].required, true);
+	assert.deepEqual(ids[0].displayOptions.show.operation, ['getEngagement']);
+	const exportFilters = list.find((p) => p.name === 'exportFilters');
+	assert.equal(exportFilters.type, 'collection');
+	assert.ok(shownFor(exportFilters, 'analytics', 'exportSentEmails'));
+	assert.ok(exportFilters.options.some((o) => o.name === 'sequenceIds' && !o.required));
+});
+
+test('Sequence → Create pauses unless Start Paused is switched off', async () => {
+	const run = async (additionalFields) => {
+		const ctx = fakeContext([{ body: { payload: { sequenceId: 'seq1' } } }, { body: { message: 'ok' } }]);
+		ctx.getNodeParameter = (name, _i, fallback) => ({ title: 'Test', additionalFields })[name] ?? fallback;
+		const out = await executeSequence.call(ctx, 'create', 0);
+		return { out, calls: ctx.sent.map((o) => `${o.method} ${o.url}`) };
+	};
+	const byDefault = await run({});
+	assert.equal(byDefault.out.status, 'paused');
+	assert.equal(byDefault.calls.length, 2);
+	assert.match(byDefault.calls[1], /\/sequences\/status$/);
+
+	const switchedOff = await run({ startPaused: false });
+	assert.equal(switchedOff.out.status, 'active');
+	assert.equal(switchedOff.calls.length, 1);
+});
+
+test('trigger delete clears stored values, and reactivation restores them', async () => {
+	const trigger = new SaleshandyTrigger();
+	const url = 'https://n8n.example.com/webhook/abc/webhook';
+	const store = { webhookId: 'w1', secret: 's3cret', seen: ['x'] };
+	const ctx = (responses) => ({
+		...fakeContext(responses),
+		getNodeWebhookUrl: () => url,
+		getNodeParameter: (name) => ({ events: ['reply-received'] })[name],
+		getWorkflowStaticData: () => store,
+	});
+
+	assert.equal(await trigger.webhookMethods.default.delete.call(ctx([])), true);
+	assert.equal(store.webhookId, undefined);
+	assert.equal(store.secret, undefined);
+	assert.equal(store.seen, undefined);
+
+	const exists = await trigger.webhookMethods.default.checkExists.call(
+		ctx([
+			{ body: { payload: { webhooks: [{ id: 'w1', name: 'n8n · My flow' }] } } },
+			{
+				body: {
+					payload: {
+						id: 'w1',
+						webhookUrl: url,
+						webhookEvent: ['reply-received'],
+						status: 'active',
+						headers: { 'X-N8n-Saleshandy-Check': 's3cret' },
+					},
+				},
+			},
+		]),
+	);
+	assert.equal(exists, true);
+	assert.equal(store.webhookId, 'w1');
+	assert.equal(store.secret, 's3cret');
+});
